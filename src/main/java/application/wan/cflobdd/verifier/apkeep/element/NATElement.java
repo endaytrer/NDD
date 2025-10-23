@@ -1,33 +1,34 @@
-package application.wan.bdd.verifier.apkeep.element;
+package application.wan.cflobdd.verifier.apkeep.element;
 
 import java.util.*;
 
-import application.wan.bdd.verifier.apkeep.core.APKeeper;
-import application.wan.bdd.verifier.apkeep.core.BDDRuleItem;
-import application.wan.bdd.verifier.apkeep.core.ChangeItem;
-import application.wan.bdd.verifier.common.BDDACLWrapper;
-import application.wan.bdd.verifier.common.PositionTuple;
-import application.wan.bdd.verifier.common.RewriteRule;
-import jdd.bdd.BDD;
+import org.ants.cflobdd.CFLOBDD;
+
+import application.wan.cflobdd.verifier.apkeep.core.APKeeper;
+import application.wan.cflobdd.verifier.apkeep.core.BDDRuleItem;
+import application.wan.cflobdd.verifier.apkeep.core.ChangeItem;
+import application.wan.cflobdd.verifier.common.BDDACLWrapper;
+import application.wan.cflobdd.verifier.common.PositionTuple;
+import application.wan.cflobdd.verifier.common.RewriteRule;
 
 public class NATElement extends Element {
 
 	APKeeper ACL_apc;
 	LinkedList<BDDRuleItem<RewriteRule>> rewrite_rules;
-	public HashMap<Integer, HashSet<Integer>> rewrite_table;
-	HashSet<Integer> output_aps;
-	public HashMap<Integer, HashSet<Integer>> ACL_rewrite_table;
-	HashSet<Integer> ACL_output_aps;
+	public HashMap<CFLOBDD, HashSet<CFLOBDD>> rewrite_table;
+	HashSet<CFLOBDD> output_aps;
+	public HashMap<CFLOBDD, HashSet<CFLOBDD>> ACL_rewrite_table;
+	HashSet<CFLOBDD> ACL_output_aps;
 	HashMap<String, RewriteRule> rule_map;
 
-	public HashMap<String, HashSet<Integer>> ACL_port_aps_raw;
+	public HashMap<String, HashSet<CFLOBDD>> ACL_port_aps_raw;
 
 	public NATElement(String ename) {
 		super(ename);
 
 		rewrite_rules = new LinkedList<BDDRuleItem<RewriteRule>>();
-		rewrite_table = new HashMap<Integer, HashSet<Integer>>();
-		output_aps = new HashSet<Integer>();
+		rewrite_table = new HashMap<CFLOBDD, HashSet<CFLOBDD>>();
+		output_aps = new HashSet<CFLOBDD>();
 		rule_map = new HashMap<String, RewriteRule>();
 
 		ACL_port_aps_raw = new HashMap<>();
@@ -47,31 +48,31 @@ public class NATElement extends Element {
 	public void Initialize() {
 		// initialize the AP set for default rewrite rule
 		String default_rule_name = "default";
-		RewriteRule default_rule = new RewriteRule(BDDACLWrapper.BDDTrue, BDDACLWrapper.BDDTrue, BDDACLWrapper.BDDTrue,
+		RewriteRule default_rule = new RewriteRule(BDDACLWrapper.bddTrue.clone(), BDDACLWrapper.bddTrue.clone(), BDDACLWrapper.bddTrue.clone(),
 				default_rule_name, 0);
-		BDDRuleItem<RewriteRule> default_item = new BDDRuleItem<RewriteRule>(default_rule, BDDACLWrapper.BDDTrue,
-				BDDACLWrapper.BDDTrue);
+		BDDRuleItem<RewriteRule> default_item = new BDDRuleItem<RewriteRule>(default_rule, BDDACLWrapper.bddTrue.clone(),
+				BDDACLWrapper.bddTrue.clone());
 		rewrite_rules.add(default_item);
 		rule_map.put(default_rule_name, default_rule);
 
 		// apc.AddAllTrueAP(new PositionTuple(name, default_rule_name));
 		// //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!11
-		HashSet<Integer> alltrue = new HashSet<Integer>();
-		alltrue.add(BDDACLWrapper.BDDTrue);
+		HashSet<CFLOBDD> alltrue = new HashSet<CFLOBDD>();
+		alltrue.add(BDDACLWrapper.bddTrue.clone());
 		port_aps_raw.put(default_rule_name, alltrue);
 		ACL_port_aps_raw.put(default_rule_name, new HashSet<>(alltrue));
 	}
 
-	public boolean IsMergable(HashSet<Integer> aps, boolean isACL) {
+	public boolean IsMergable(HashSet<CFLOBDD> aps, boolean isACL) {
 		if (isACL) {
-			HashSet<Integer> temp = new HashSet<Integer>(aps);
+			HashSet<CFLOBDD> temp = new HashSet<CFLOBDD>(aps);
 			// temp.removeAll(ACL_output_aps);
 			// if (!temp.equals(aps) && !temp.isEmpty()) {
 			// return false;
 			// }
 
-			for (HashSet<Integer> rewrited_aps : ACL_rewrite_table.values()) {
-				temp = new HashSet<Integer>(aps);
+			for (HashSet<CFLOBDD> rewrited_aps : ACL_rewrite_table.values()) {
+				temp = new HashSet<CFLOBDD>(aps);
 				temp.removeAll(rewrited_aps);
 				if (!temp.equals(aps) && !temp.isEmpty()) {
 					return false;
@@ -79,14 +80,14 @@ public class NATElement extends Element {
 			}
 			return true;
 		} else {
-			HashSet<Integer> temp = new HashSet<Integer>(aps);
+			HashSet<CFLOBDD> temp = new HashSet<CFLOBDD>(aps);
 			// temp.removeAll(output_aps);
 			// if (!temp.equals(aps) && !temp.isEmpty()) {
 			// return false;
 			// }
 
-			for (HashSet<Integer> rewrited_aps : rewrite_table.values()) {
-				temp = new HashSet<Integer>(aps);
+			for (HashSet<CFLOBDD> rewrited_aps : rewrite_table.values()) {
+				temp = new HashSet<CFLOBDD>(aps);
 				temp.removeAll(rewrited_aps);
 				if (!temp.equals(aps) && !temp.isEmpty()) {
 					return false;
@@ -96,7 +97,7 @@ public class NATElement extends Element {
 		}
 	}
 
-	public boolean IsMergable(int ap1, int ap2, Boolean isACL) {
+	public boolean IsMergable(CFLOBDD ap1, CFLOBDD ap2, Boolean isACL) {
 		if (isACL) {
 			// if (!ACL_output_aps.contains(ap1) && !ACL_output_aps.contains(ap2))
 			// return true;
@@ -105,7 +106,7 @@ public class NATElement extends Element {
 			// if (!ACL_output_aps.contains(ap1) && ACL_output_aps.contains(ap2))
 			// return false;
 
-			for (HashSet<Integer> aps : ACL_rewrite_table.values()) {
+			for (HashSet<CFLOBDD> aps : ACL_rewrite_table.values()) {
 				if (aps.contains(ap1) && !aps.contains(ap2)) {
 					return false;
 				}
@@ -122,7 +123,7 @@ public class NATElement extends Element {
 			// if (!output_aps.contains(ap1) && output_aps.contains(ap2))
 			// return false;
 
-			for (HashSet<Integer> aps : rewrite_table.values()) {
+			for (HashSet<CFLOBDD> aps : rewrite_table.values()) {
 				if (aps.contains(ap1) && !aps.contains(ap2)) {
 					return false;
 				}
@@ -138,11 +139,10 @@ public class NATElement extends Element {
 
 		ArrayList<ChangeItem> changeset = new ArrayList<ChangeItem>();
 
-		int rule_bdd = rule.old_pkt_bdd;
-		BDD thebdd = bdd.getBDD();
+		CFLOBDD rule_bdd = rule.old_pkt_bdd;
 		int priority = rule.priority;
-		int residual = bdd.getBDD().ref(rule_bdd);
-		int residual2 = BDDACLWrapper.BDDFalse;
+		CFLOBDD residual = rule_bdd.clone();
+		CFLOBDD residual2 = BDDACLWrapper.bddFalse.clone();
 		int cur_position = 0;
 		boolean inserted = false;
 		// changes.clear();
@@ -154,7 +154,7 @@ public class NATElement extends Element {
 			BDDRuleItem<RewriteRule> item = it.next();
 			// TODO: fast check whether the rule is not affected by any rule
 			if (item.rule.priority >= priority) {
-				if (thebdd.and(residual, item.rule_bdd) != BDDACLWrapper.BDDFalse) {
+				if (!CFLOBDD.and(residual, item.rule_bdd).equals(BDDACLWrapper.bddFalse)) {
 					// System.out.println("high-priority rule exists");
 					residual = bdd.diffto(residual, item.rule_bdd);
 				}
@@ -162,8 +162,8 @@ public class NATElement extends Element {
 			} else {
 				if (!inserted) {
 					// fast check whether the default rule is the only rule affected
-					int temp = bdd.diff(residual, default_item.matches);
-					if (temp == BDDACLWrapper.BDDFalse) {
+					CFLOBDD temp = bdd.diff(residual, default_item.matches);
+					if (temp.equals(BDDACLWrapper.bddFalse)) {
 						// System.out.println("Break directly");
 
 						default_item.matches = bdd.diffto(default_item.matches, residual);
@@ -173,17 +173,17 @@ public class NATElement extends Element {
 						break;
 					}
 
-					bdd.getBDD().deref(temp);
-					residual2 = bdd.getBDD().ref(residual);
+					temp.deref();
+					residual2 = residual.clone();
 					inserted = true;
 				}
 
-				if (residual2 == BDDACLWrapper.BDDFalse) {
+				if (residual2.equals(BDDACLWrapper.bddFalse)) {
 					break;
 				}
 
-				int delta = bdd.getBDD().ref(bdd.getBDD().and(item.matches, residual2));
-				if (delta != BDDACLWrapper.BDDFalse) {
+				CFLOBDD delta = CFLOBDD.and(item.matches, residual2);
+				if (!delta.equals(BDDACLWrapper.bddFalse)) {
 					item.matches = bdd.diffto(item.matches, delta);
 					residual2 = bdd.diffto(residual2, delta);
 					ChangeItem change_item = new ChangeItem(item.rule.name, rule.name, delta);
@@ -203,13 +203,13 @@ public class NATElement extends Element {
 		// check whether the forwarding port exists, if not create it,
 		// and initialize the AP set of the port to empty
 		if (!port_aps_raw.containsKey(rule.name) || !ACL_port_aps_raw.containsKey(rule.name)) {
-			HashSet<Integer> aps_raw = new HashSet<Integer>();
+			HashSet<CFLOBDD> aps_raw = new HashSet<CFLOBDD>();
 			port_aps_raw.put(rule.name, aps_raw);
 			ACL_port_aps_raw.put(rule.name, new HashSet<>(aps_raw));
 		}
 
-		if (residual2 != BDDACLWrapper.BDDFalse) {
-			bdd.getBDD().deref(residual2);
+		if (!residual2.equals(BDDACLWrapper.bddFalse)) {
+			residual2.deref();
 		}
 
 		return changeset;
@@ -242,13 +242,13 @@ public class NATElement extends Element {
 		// long t2 = System.nanoTime();
 		// System.out.println("higher priority rule: " + (t2-t1)/1000000.0 + "ms");
 
-		int residual = bdd.getBDD().ref(delete_item.matches);
-		while (it.hasNext() && residual != BDDACLWrapper.BDDFalse) {
+		CFLOBDD residual = delete_item.matches.clone();
+		while (it.hasNext() && !residual.equals(BDDACLWrapper.bddFalse)) {
 			BDDRuleItem<RewriteRule> item = it.next();
 			// System.out.println(item.matches + ": " + bdd.getBDD().getRef(item.matches));
-			int delta = bdd.getBDD().ref(bdd.getBDD().and(residual, item.rule_bdd));
-			if (delta != BDDACLWrapper.BDDFalse) {
-				item.matches = bdd.orto(item.matches, delta);
+			CFLOBDD delta = CFLOBDD.and(residual, item.rule_bdd);
+			if (!delta.equals(BDDACLWrapper.bddFalse)) {
+				item.matches.orWith(delta);
 				residual = bdd.diffto(residual, delta);
 				// item.UpdateCover(bdd.diff(item.cover, residual));
 				ChangeItem change_item = new ChangeItem(rule.name, item.rule.name, delta);
@@ -259,17 +259,17 @@ public class NATElement extends Element {
 		// long t3 = System.nanoTime();
 		// System.out.println("lower priority rule: " + (t3-t2)/1000000.0 + "ms");
 
-		bdd.getBDD().deref(delete_item.matches);
-		bdd.getBDD().deref(delete_item.rule_bdd);
+		delete_item.matches.deref();
+		delete_item.rule_bdd.deref();
 		rewrite_rules.remove(remove_position);
 
 		return changeset;
 	}
 
 	@Override
-	public HashSet<Integer> UpdatePortPredicateMap(ArrayList<ChangeItem> changeset, String rule,
-			HashMap<String, HashSet<Integer>> moved_batch_aps) {
-		HashSet<Integer> moved_aps = new HashSet<Integer>();
+	public HashSet<CFLOBDD> UpdatePortPredicateMap(ArrayList<ChangeItem> changeset, String rule,
+			HashMap<String, HashSet<CFLOBDD>> moved_batch_aps) {
+		HashSet<CFLOBDD> moved_aps = new HashSet<CFLOBDD>();
 
 		if (changeset.size() == 0) {
 			System.out.println("no moved APs");
@@ -281,7 +281,7 @@ public class NATElement extends Element {
 			ChangeItem item = it.next();
 			String from_port = item.from_port;
 			String to_port = item.to_port;
-			int delta = bdd.getBDD().ref(item.delta);
+			CFLOBDD delta = item.delta.clone();
 
 			if (port_aps_raw.get(from_port).contains(delta)) {
 				TranferOneAP(from_port, to_port, delta, false);
@@ -296,16 +296,16 @@ public class NATElement extends Element {
 				continue;
 			}
 			int add_time = 0;
-			HashSet<Integer> apset = new HashSet<Integer>(port_aps_raw.get(from_port));
-			Iterator<Integer> ap_it = apset.iterator();
+			HashSet<CFLOBDD> apset = new HashSet<CFLOBDD>(port_aps_raw.get(from_port));
+			Iterator<CFLOBDD> ap_it = apset.iterator();
 
-			while (ap_it.hasNext() && delta != BDDACLWrapper.BDDFalse) {
-				int ap = ap_it.next();
+			while (ap_it.hasNext() && !delta.equals(BDDACLWrapper.bddFalse)) {
+				CFLOBDD ap = ap_it.next();
 				add_time++;
-				int intersect = bdd.getBDD().ref(bdd.getBDD().and(delta, ap));
-				if (intersect != BDDACLWrapper.BDDFalse) {
-					if (intersect != ap) {
-						int dif = bdd.diff(ap, intersect);
+				CFLOBDD intersect = CFLOBDD.and(delta, ap);
+				if (!intersect.equals(BDDACLWrapper.bddFalse)) {
+					if (!intersect.equals(ap)) {
+						CFLOBDD dif = bdd.diff(ap, intersect);
 						// split the AP in AP Set
 						apc.UpdateSplitAP(ap, dif, intersect);
 						if (moved_aps.contains(ap)) {
@@ -334,7 +334,7 @@ public class NATElement extends Element {
 
 			// LOG.log(String.valueOf(add_time));
 			apset = null;
-			bdd.getBDD().deref(delta);
+			delta.deref();
 		}
 
 		boolean updated = true;
@@ -349,7 +349,7 @@ public class NATElement extends Element {
 			ChangeItem item = it.next();
 			String from_port = item.from_port;
 			String to_port = item.to_port;
-			int delta = bdd.getBDD().ref(item.delta);
+			CFLOBDD delta = item.delta.clone();
 
 			if (ACL_port_aps_raw.get(from_port).contains(delta)) {
 				TranferOneAP(from_port, to_port, delta, true);
@@ -364,15 +364,15 @@ public class NATElement extends Element {
 				continue;
 			}
 			int add_time = 0;
-			HashSet<Integer> apset = new HashSet<Integer>(ACL_port_aps_raw.get(from_port));
-			Iterator<Integer> ap_it = apset.iterator();
-			while (ap_it.hasNext() && delta != BDDACLWrapper.BDDFalse) {
-				int ap = ap_it.next();
+			HashSet<CFLOBDD> apset = new HashSet<CFLOBDD>(ACL_port_aps_raw.get(from_port));
+			Iterator<CFLOBDD> ap_it = apset.iterator();
+			while (ap_it.hasNext() && !delta.equals(BDDACLWrapper.bddFalse)) {
+				CFLOBDD ap = ap_it.next();
 				add_time++;
-				int intersect = bdd.getBDD().ref(bdd.getBDD().and(delta, ap));
-				if (intersect != BDDACLWrapper.BDDFalse) {
-					if (intersect != ap) {
-						int dif = bdd.diff(ap, intersect);
+				CFLOBDD intersect = CFLOBDD.and(delta, ap);
+				if (!intersect.equals(BDDACLWrapper.bddFalse)) {
+					if (!intersect.equals(ap)) {
+						CFLOBDD dif = bdd.diff(ap, intersect);
 						// split the AP in AP Set
 						ACL_apc.UpdateSplitAP(ap, dif, intersect);
 						if (moved_aps.contains(ap)) {
@@ -402,7 +402,7 @@ public class NATElement extends Element {
 
 			// LOG.log(String.valueOf(add_time));
 			apset = null;
-			bdd.getBDD().deref(delta);
+			delta.deref();
 		}
 
 		updated = true;
@@ -416,16 +416,16 @@ public class NATElement extends Element {
 
 	public boolean UpdateRewriteTable(boolean isACL) {
 		if (isACL) {
-			HashMap<Integer, HashSet<Integer>> old_rewrite_table = new HashMap<Integer, HashSet<Integer>>(
+			HashMap<CFLOBDD, HashSet<CFLOBDD>> old_rewrite_table = new HashMap<CFLOBDD, HashSet<CFLOBDD>>(
 					ACL_rewrite_table);
-			for (int ap : old_rewrite_table.keySet()) {
-				HashSet<Integer> rewrited_aps = ACL_rewrite_table.get(ap);
-				for (int rewrited_ap : rewrited_aps) {
+			for (CFLOBDD ap : old_rewrite_table.keySet()) {
+				HashSet<CFLOBDD> rewrited_aps = ACL_rewrite_table.get(ap);
+				for (CFLOBDD rewrited_ap : rewrited_aps) {
 					if (!ACL_apc.HasAP(rewrited_ap)) {
 						ACL_apc.AddPredicate(rewrited_ap);
 						rewrited_aps.remove(rewrited_ap);
 						ACL_output_aps.remove(rewrited_ap);
-						HashSet<Integer> new_rewited_ap = ACL_apc.getAPExp(rewrited_ap);
+						HashSet<CFLOBDD> new_rewited_ap = ACL_apc.getAPExp(rewrited_ap);
 						rewrited_aps.addAll(new_rewited_ap);
 						ACL_output_aps.addAll(new_rewited_ap);
 						return true;
@@ -434,16 +434,16 @@ public class NATElement extends Element {
 			}
 			return false;
 		} else {
-			HashMap<Integer, HashSet<Integer>> old_rewrite_table = new HashMap<Integer, HashSet<Integer>>(
+			HashMap<CFLOBDD, HashSet<CFLOBDD>> old_rewrite_table = new HashMap<CFLOBDD, HashSet<CFLOBDD>>(
 					rewrite_table);
-			for (int ap : old_rewrite_table.keySet()) {
-				HashSet<Integer> rewrited_aps = rewrite_table.get(ap);
-				for (int rewrited_ap : rewrited_aps) {
+			for (CFLOBDD ap : old_rewrite_table.keySet()) {
+				HashSet<CFLOBDD> rewrited_aps = rewrite_table.get(ap);
+				for (CFLOBDD rewrited_ap : rewrited_aps) {
 					if (!apc.HasAP(rewrited_ap)) {
 						apc.AddPredicate(rewrited_ap);
 						rewrited_aps.remove(rewrited_ap);
 						output_aps.remove(rewrited_ap);
-						HashSet<Integer> new_rewited_ap = apc.getAPExp(rewrited_ap);
+						HashSet<CFLOBDD> new_rewited_ap = apc.getAPExp(rewrited_ap);
 						rewrited_aps.addAll(new_rewited_ap);
 						output_aps.addAll(new_rewited_ap);
 						return true;
@@ -454,10 +454,10 @@ public class NATElement extends Element {
 		}
 	}
 
-	public HashSet<Integer> LookupRewriteTable(HashSet<Integer> old_aps, boolean isACL) {
+	public HashSet<CFLOBDD> LookupRewriteTable(HashSet<CFLOBDD> old_aps, boolean isACL) {
 		if (isACL) {
-			HashSet<Integer> new_aps = new HashSet<Integer>();
-			for (int ap : old_aps) {
+			HashSet<CFLOBDD> new_aps = new HashSet<CFLOBDD>();
+			for (CFLOBDD ap : old_aps) {
 				if (ACL_rewrite_table.containsKey(ap)) {
 					new_aps.addAll(ACL_rewrite_table.get(ap));
 				} else {
@@ -466,8 +466,8 @@ public class NATElement extends Element {
 			}
 			return new_aps;
 		} else {
-			HashSet<Integer> new_aps = new HashSet<Integer>();
-			for (int ap : old_aps) {
+			HashSet<CFLOBDD> new_aps = new HashSet<CFLOBDD>();
+			for (CFLOBDD ap : old_aps) {
 				if (rewrite_table.containsKey(ap)) {
 					new_aps.addAll(rewrite_table.get(ap));
 				} else {
@@ -479,9 +479,9 @@ public class NATElement extends Element {
 	}
 
 	@Override
-	public void UpdateAPSetSplit(String rulename, int origin, int parta, int partb, boolean isACL) {
+	public void UpdateAPSetSplit(String rulename, CFLOBDD origin, CFLOBDD parta, CFLOBDD partb, boolean isACL) {
 		if (isACL) {
-			HashSet<Integer> apset = ACL_port_aps_raw.get(rulename);
+			HashSet<CFLOBDD> apset = ACL_port_aps_raw.get(rulename);
 			if (!apset.contains(origin)) {
 				System.err.println("Error2: " + apset);
 				System.exit(1);
@@ -490,7 +490,7 @@ public class NATElement extends Element {
 			apset.add(parta);
 			apset.add(partb);
 
-			for (HashSet<Integer> aps : ACL_rewrite_table.values()) {
+			for (HashSet<CFLOBDD> aps : ACL_rewrite_table.values()) {
 				if (aps.contains(origin)) {
 					aps.remove(origin);
 					aps.add(parta);
@@ -512,18 +512,18 @@ public class NATElement extends Element {
 			}
 			ACL_rewrite_table.remove(origin);
 			RewriteRule rule = rule_map.get(rulename);
-			int parta_rewrite = bdd.apply_rewrite(parta, rule.field_bdd, rule.new_val_bdd);
-			int partb_rewrite = bdd.apply_rewrite(partb, rule.field_bdd, rule.new_val_bdd);
-			HashSet<Integer> parta_apset = new HashSet<Integer>();
+			CFLOBDD parta_rewrite = bdd.apply_rewrite(parta, rule.field_bdd, rule.new_val_bdd);
+			CFLOBDD partb_rewrite = bdd.apply_rewrite(partb, rule.field_bdd, rule.new_val_bdd);
+			HashSet<CFLOBDD> parta_apset = new HashSet<CFLOBDD>();
 			parta_apset.add(parta_rewrite);
 			ACL_rewrite_table.put(parta, parta_apset);
 			ACL_output_aps.add(parta_rewrite);
-			HashSet<Integer> partb_apset = new HashSet<Integer>();
+			HashSet<CFLOBDD> partb_apset = new HashSet<CFLOBDD>();
 			partb_apset.add(partb_rewrite);
 			ACL_rewrite_table.put(partb, partb_apset);
 			ACL_output_aps.add(partb_rewrite);
 		} else {
-			HashSet<Integer> apset = port_aps_raw.get(rulename);
+			HashSet<CFLOBDD> apset = port_aps_raw.get(rulename);
 			if (!apset.contains(origin)) {
 				System.err.println("Error2: " + apset);
 				System.exit(1);
@@ -532,7 +532,7 @@ public class NATElement extends Element {
 			apset.add(parta);
 			apset.add(partb);
 
-			for (HashSet<Integer> aps : rewrite_table.values()) {
+			for (HashSet<CFLOBDD> aps : rewrite_table.values()) {
 				if (aps.contains(origin)) {
 					aps.remove(origin);
 					aps.add(parta);
@@ -554,20 +554,20 @@ public class NATElement extends Element {
 			}
 			rewrite_table.remove(origin);
 			RewriteRule rule = rule_map.get(rulename);
-			int parta_rewrite = bdd.apply_rewrite(parta, rule.field_bdd, rule.new_val_bdd);
-			int partb_rewrite = bdd.apply_rewrite(partb, rule.field_bdd, rule.new_val_bdd);
-			HashSet<Integer> parta_apset = new HashSet<Integer>();
+			CFLOBDD parta_rewrite = bdd.apply_rewrite(parta, rule.field_bdd, rule.new_val_bdd);
+			CFLOBDD partb_rewrite = bdd.apply_rewrite(partb, rule.field_bdd, rule.new_val_bdd);
+			HashSet<CFLOBDD> parta_apset = new HashSet<CFLOBDD>();
 			parta_apset.add(parta_rewrite);
 			rewrite_table.put(parta, parta_apset);
 			output_aps.add(parta_rewrite);
-			HashSet<Integer> partb_apset = new HashSet<Integer>();
+			HashSet<CFLOBDD> partb_apset = new HashSet<CFLOBDD>();
 			partb_apset.add(partb_rewrite);
 			rewrite_table.put(partb, partb_apset);
 			output_aps.add(partb_rewrite);
 		}
 	}
 
-	public void UpdateAPSetSplit(int origin, int parta, int partb, boolean isACL) {
+	public void UpdateAPSetSplit(CFLOBDD origin, CFLOBDD parta, CFLOBDD partb, boolean isACL) {
 		if (isACL) {
 			for (String port : ACL_port_aps_raw.keySet()) {
 				if (ACL_port_aps_raw.get(port).contains(origin)) {
@@ -584,9 +584,9 @@ public class NATElement extends Element {
 	}
 
 	@Override
-	public void UpdateAPSetMerge(String rulename, int merged_ap, int ap1, int ap2, boolean isACL) {
+	public void UpdateAPSetMerge(String rulename, CFLOBDD merged_ap, CFLOBDD ap1, CFLOBDD ap2, boolean isACL) {
 		if (isACL) {
-			HashSet<Integer> apset = ACL_port_aps_raw.get(rulename);
+			HashSet<CFLOBDD> apset = ACL_port_aps_raw.get(rulename);
 			if (!apset.contains(ap1) || !apset.contains(ap2)) {
 				System.err.println("Error2: " + ap1 + " or " + ap2);
 				System.exit(1);
@@ -595,7 +595,7 @@ public class NATElement extends Element {
 			apset.remove(ap2);
 			apset.add(merged_ap);
 
-			for (HashSet<Integer> aps : ACL_rewrite_table.values()) {
+			for (HashSet<CFLOBDD> aps : ACL_rewrite_table.values()) {
 				if (aps.contains(ap1) && aps.contains(ap2)) {
 					aps.remove(ap1);
 					aps.remove(ap2);
@@ -620,13 +620,13 @@ public class NATElement extends Element {
 			ACL_rewrite_table.remove(ap1);
 			ACL_rewrite_table.remove(ap2);
 			RewriteRule rule = rule_map.get(rulename);
-			int merged_rewrite = bdd.apply_rewrite(merged_ap, rule.field_bdd, rule.new_val_bdd);
-			HashSet<Integer> merged_apset = new HashSet<Integer>();
+			CFLOBDD merged_rewrite = bdd.apply_rewrite(merged_ap, rule.field_bdd, rule.new_val_bdd);
+			HashSet<CFLOBDD> merged_apset = new HashSet<CFLOBDD>();
 			merged_apset.add(merged_rewrite);
 			ACL_rewrite_table.put(merged_ap, merged_apset);
 			ACL_output_aps.add(merged_rewrite);
 		} else {
-			HashSet<Integer> apset = port_aps_raw.get(rulename);
+			HashSet<CFLOBDD> apset = port_aps_raw.get(rulename);
 			if (!apset.contains(ap1) || !apset.contains(ap2)) {
 				System.err.println("Error2: " + ap1 + " or " + ap2);
 				System.exit(1);
@@ -635,7 +635,7 @@ public class NATElement extends Element {
 			apset.remove(ap2);
 			apset.add(merged_ap);
 
-			for (HashSet<Integer> aps : rewrite_table.values()) {
+			for (HashSet<CFLOBDD> aps : rewrite_table.values()) {
 				if (aps.contains(ap1) && aps.contains(ap2)) {
 					aps.remove(ap1);
 					aps.remove(ap2);
@@ -660,26 +660,26 @@ public class NATElement extends Element {
 			rewrite_table.remove(ap1);
 			rewrite_table.remove(ap2);
 			RewriteRule rule = rule_map.get(rulename);
-			int merged_rewrite = bdd.apply_rewrite(merged_ap, rule.field_bdd, rule.new_val_bdd);
-			HashSet<Integer> merged_apset = new HashSet<Integer>();
+			CFLOBDD merged_rewrite = bdd.apply_rewrite(merged_ap, rule.field_bdd, rule.new_val_bdd);
+			HashSet<CFLOBDD> merged_apset = new HashSet<CFLOBDD>();
 			merged_apset.add(merged_rewrite);
 			rewrite_table.put(merged_ap, merged_apset);
 			output_aps.add(merged_rewrite);
 		}
 	}
 
-	public void TranferOneAP(String from_rule, String to_rule, int delta, boolean isACL) {
+	public void TranferOneAP(String from_rule, String to_rule, CFLOBDD delta, boolean isACL) {
 		// move the ap from from_port to to_port
 		if (isACL) {
 			ACL_port_aps_raw.get(from_rule).remove(delta);
 			ACL_port_aps_raw.get(to_rule).add(delta);
 
 			if (ACL_rewrite_table.containsKey(delta)) {
-				HashSet<Integer> old_aps = ACL_rewrite_table.get(delta);
+				HashSet<CFLOBDD> old_aps = ACL_rewrite_table.get(delta);
 				ACL_output_aps.removeAll(old_aps);
 				while (true) {
-					HashSet<Integer> new_aps = new HashSet<Integer>(old_aps);
-					for (int one_ap : new_aps) {
+					HashSet<CFLOBDD> new_aps = new HashSet<CFLOBDD>(old_aps);
+					for (CFLOBDD one_ap : new_aps) {
 						if (ACL_apc.AP.contains(one_ap)) {
 							ACL_apc.TryMergeAP(one_ap);
 						}
@@ -689,14 +689,14 @@ public class NATElement extends Element {
 				}
 				old_aps.clear();
 			} else {
-				ACL_rewrite_table.put(delta, new HashSet<Integer>());
+				ACL_rewrite_table.put(delta, new HashSet<CFLOBDD>());
 			}
 
 			if (to_rule.equals("default")) {
 				ACL_rewrite_table.remove(delta);
 			} else {
 				RewriteRule rule = rule_map.get(to_rule);
-				int delta_rewrite = bdd.apply_rewrite(delta, rule.field_bdd, rule.new_val_bdd);
+				CFLOBDD delta_rewrite = bdd.apply_rewrite(delta, rule.field_bdd, rule.new_val_bdd);
 				ACL_rewrite_table.get(delta).add(delta_rewrite);
 			}
 
@@ -707,11 +707,11 @@ public class NATElement extends Element {
 			port_aps_raw.get(to_rule).add(delta);
 
 			if (rewrite_table.containsKey(delta)) {
-				HashSet<Integer> old_aps = rewrite_table.get(delta);
+				HashSet<CFLOBDD> old_aps = rewrite_table.get(delta);
 				output_aps.removeAll(old_aps);
 				while (true) {
-					HashSet<Integer> new_aps = new HashSet<Integer>(old_aps);
-					for (int one_ap : new_aps) {
+					HashSet<CFLOBDD> new_aps = new HashSet<CFLOBDD>(old_aps);
+					for (CFLOBDD one_ap : new_aps) {
 						if (apc.AP.contains(one_ap)) {
 							apc.TryMergeAP(one_ap);
 						}
@@ -722,14 +722,14 @@ public class NATElement extends Element {
 
 				old_aps.clear();
 			} else {
-				rewrite_table.put(delta, new HashSet<Integer>());
+				rewrite_table.put(delta, new HashSet<CFLOBDD>());
 			}
 
 			if (to_rule.equals("default")) {
 				rewrite_table.remove(delta);
 			} else {
 				RewriteRule rule = rule_map.get(to_rule);
-				int delta_rewrite = bdd.apply_rewrite(delta, rule.field_bdd, rule.new_val_bdd);
+				CFLOBDD delta_rewrite = bdd.apply_rewrite(delta, rule.field_bdd, rule.new_val_bdd);
 				rewrite_table.get(delta).add(delta_rewrite);
 			}
 
@@ -738,16 +738,16 @@ public class NATElement extends Element {
 		}
 	}
 
-	public void UpdateAPSetMergeBatch(HashSet<String> ports, int merged_ap, HashSet<Integer> aps, boolean isACL) {
+	public void UpdateAPSetMergeBatch(HashSet<String> ports, CFLOBDD merged_ap, HashSet<CFLOBDD> aps, boolean isACL) {
 		// LOG.INFO("merging " + name + "-" + portname + ": " + aps + "->" + merged_ap);
 		for (String port : ports) {
 			UpdateAPSetMergeBatch(port, merged_ap, aps, isACL);
 		}
 	}
 
-	public void UpdateAPSetMergeBatch(String portname, int merged_ap, HashSet<Integer> aps, boolean isACL) {
+	public void UpdateAPSetMergeBatch(String portname, CFLOBDD merged_ap, HashSet<CFLOBDD> aps, boolean isACL) {
 		if (isACL) {
-			HashSet<Integer> apset = ACL_port_aps_raw.get(portname);
+			HashSet<CFLOBDD> apset = ACL_port_aps_raw.get(portname);
 			// System.out.println("ACL");
 			// System.out.println("merging " + name + "-" + portname + ": " + aps + "->" +
 			// merged_ap);
@@ -761,7 +761,7 @@ public class NATElement extends Element {
 			apset.removeAll(aps);
 			apset.add(merged_ap);
 		} else {
-			HashSet<Integer> apset = port_aps_raw.get(portname);
+			HashSet<CFLOBDD> apset = port_aps_raw.get(portname);
 			// System.out.println("FW");
 			// System.out.println("merging " + name + "-" + portname + ": " + aps + "->" +
 			// merged_ap);

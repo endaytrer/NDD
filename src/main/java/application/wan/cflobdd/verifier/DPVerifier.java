@@ -1,12 +1,14 @@
-package application.wan.bdd.verifier;
+package application.wan.cflobdd.verifier;
 
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.*;
 
-import application.wan.bdd.verifier.apkeep.checker.Checker;
-import application.wan.bdd.verifier.apkeep.core.Network;
+import org.ants.cflobdd.CFLOBDD;
+
+import application.wan.cflobdd.verifier.apkeep.checker.Checker;
+import application.wan.cflobdd.verifier.apkeep.core.Network;
 
 public class DPVerifier {
 	public static boolean update_per_acl = false;
@@ -28,7 +30,7 @@ public class DPVerifier {
 
 	public void run(ArrayList<String> forwarding_rules, ArrayList<String> acl_rules) throws IOException {
 		long t0 = System.nanoTime();
-		HashMap<String, HashSet<Integer>> moved_aps = apkeepNetworkModel.UpdateBatchRules(forwarding_rules, acl_rules);
+		HashMap<String, HashSet<CFLOBDD>> moved_aps = apkeepNetworkModel.UpdateBatchRules(forwarding_rules, acl_rules);
 		long t1 = System.nanoTime();
 		apkeepVerifier = new Checker(apkeepNetworkModel);
 		apkeepVerifier.PropertyCheck();

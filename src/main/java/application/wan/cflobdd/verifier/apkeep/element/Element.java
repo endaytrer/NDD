@@ -1,26 +1,24 @@
-package application.wan.bdd.verifier.apkeep.element;
+package application.wan.cflobdd.verifier.apkeep.element;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.Map;
 import java.util.Set;
 
-import application.wan.bdd.exp.EvalDataplaneVerifier;
-import application.wan.bdd.verifier.DPVerifier_Incre;
-import application.wan.bdd.verifier.apkeep.core.APKeeper;
-import application.wan.bdd.verifier.apkeep.core.ChangeItem;
-import application.wan.bdd.verifier.apkeep.core.ChangeTuple;
-import application.wan.bdd.verifier.apkeep.utils.PrefixItem;
-import application.wan.bdd.verifier.apkeep.utils.UtilityTools;
-import application.wan.bdd.verifier.common.BDDACLWrapper;
+import application.wan.cflobdd.verifier.DPVerifier_Incre;
+import application.wan.cflobdd.verifier.apkeep.core.APKeeper;
+import application.wan.cflobdd.verifier.apkeep.core.ChangeItem;
+import application.wan.cflobdd.verifier.apkeep.core.ChangeTuple;
+import application.wan.cflobdd.verifier.apkeep.utils.PrefixItem;
+import application.wan.cflobdd.verifier.apkeep.utils.UtilityTools;
+import application.wan.cflobdd.verifier.common.BDDACLWrapper;
 
-import application.wan.bdd.verifier.common.PositionTuple;
-import application.wan.ndd.exp.EvalDataplaneVerifierNDDAP;
+import application.wan.cflobdd.verifier.common.PositionTuple;
 import javafx.util.Pair;
-import org.ants.jndd.diagram.NDD;
+
+import org.ants.cflobdd.CFLOBDD;
 
 enum Types {
 	Transfer, Copy, Remove;
@@ -33,7 +31,7 @@ public abstract class Element {
 	static BDDACLWrapper bdd;
 	APKeeper apc;
 
-	public HashMap<String, HashSet<Integer>> port_aps_raw;
+	public HashMap<String, HashSet<CFLOBDD>> port_aps_raw;
 
 	boolean EnableLeve2 = true;
 
@@ -46,7 +44,7 @@ public abstract class Element {
 
 	public Element(String ename) {
 		this.name = ename;
-		port_aps_raw = new HashMap<String, HashSet<Integer>>();
+		port_aps_raw = new HashMap<String, HashSet<CFLOBDD>>();
 	}
 
 	public static void setBDDWrapper(BDDACLWrapper baw) {
@@ -62,7 +60,7 @@ public abstract class Element {
 		return port_aps_raw.keySet();
 	}
 
-	public HashSet<Integer> get_port_aps(String portname) {
+	public HashSet<CFLOBDD> get_port_aps(String portname) {
 		if (port_aps_raw.containsKey(portname)) {
 			return port_aps_raw.get(portname);
 		} else {
@@ -72,20 +70,21 @@ public abstract class Element {
 
 	public abstract void Initialize();
 
-	public HashSet<Integer> UpdatePortPredicateMap(ArrayList<ChangeItem> changeset, String rule,
-			HashMap<String, HashSet<Integer>> moved_batch_aps) {
+	public HashSet<CFLOBDD> UpdatePortPredicateMap(ArrayList<ChangeItem> changeset, String rule,
+			HashMap<String, HashSet<CFLOBDD>> moved_batch_aps) {
 
-		HashSet<Integer> moved_aps = new HashSet<Integer>();
+		HashSet<CFLOBDD> moved_aps = new HashSet<CFLOBDD>();
 
 		if (changeset.size() == 0) {
 			return moved_aps;
 		}
 
-		HashSet<Integer> newAP = new HashSet<>();
+
+		HashSet<CFLOBDD> newAP = new HashSet<>();
 
 		// create a new map
 		if (moved_batch_aps.containsKey(name) == false) {
-			HashSet<Integer> key_moved_aps = new HashSet<Integer>();
+			HashSet<CFLOBDD> key_moved_aps = new HashSet<CFLOBDD>();
 			moved_batch_aps.put(name, key_moved_aps);
 		}
 		HashSet<ChangeItem> tranferSet = new HashSet<ChangeItem>();
@@ -96,7 +95,7 @@ public abstract class Element {
 			ChangeItem item = it.next();
 			String from_port = item.from_port;
 			String to_port = item.to_port;
-			int delta = item.delta;
+			CFLOBDD delta = item.delta;
 
 			if (port_aps_raw.get(from_port).contains(delta)) {
 				tranferSet.add(new ChangeItem(from_port, to_port, delta));
@@ -105,18 +104,18 @@ public abstract class Element {
 				}
 				moved_aps.add(delta);
 				moved_batch_aps.get(name).add(delta);
-				bdd.getBDD().deref(delta);
+				delta.deref();
 				continue;
 			}
 
-			HashSet<Integer> apset = new HashSet<Integer>(port_aps_raw.get(from_port));
-			Iterator<Integer> ap_it = apset.iterator();
-			while (ap_it.hasNext() && delta != BDDACLWrapper.BDDFalse) {
-				int ap = ap_it.next();
-				int intersect = bdd.getBDD().ref(bdd.getBDD().and(delta, ap));
-				if (intersect != BDDACLWrapper.BDDFalse) {
-					if (intersect != ap) {
-						int dif = bdd.diff(ap, intersect);
+			HashSet<CFLOBDD> apset = new HashSet<CFLOBDD>(port_aps_raw.get(from_port));
+			Iterator<CFLOBDD> ap_it = apset.iterator();
+			while (ap_it.hasNext() && !delta.equals(BDDACLWrapper.bddFalse)) {
+				CFLOBDD ap = ap_it.next();
+				CFLOBDD intersect = CFLOBDD.and(delta, ap);
+				if (!intersect.equals(BDDACLWrapper.bddFalse)) {
+					if (!intersect.equals(ap)) {
+						CFLOBDD dif = CFLOBDD.diff(ap, intersect);
 						// split the AP in AP Set
 						if (DPVerifier_Incre.getSplitNum) {
 							newAP.remove(ap);
@@ -131,7 +130,7 @@ public abstract class Element {
 						}
 						// update batch moved aps because of splitting up
 						for (String key : moved_batch_aps.keySet()) {
-							HashSet<Integer> key_aps = moved_batch_aps.get(key);
+							HashSet<CFLOBDD> key_aps = moved_batch_aps.get(key);
 							if (key_aps.contains(ap)) {
 								key_aps.remove(ap);
 								key_aps.add(dif);
@@ -150,7 +149,7 @@ public abstract class Element {
 								break;
 							}
 						}
-						bdd.getBDD().deref(dif);
+						dif.deref();
 					}
 					// locally transfer the AP from from_port to to_port
 					tranferSet.add(new ChangeItem(from_port, to_port, intersect));
@@ -161,10 +160,10 @@ public abstract class Element {
 					// update batch moved aps because of transfering
 					moved_batch_aps.get(name).add(intersect);
 					delta = bdd.diffto(delta, intersect);
-					bdd.getBDD().deref(intersect);
+					intersect.deref();
 				}
 			}
-			if (delta != BDDACLWrapper.BDDFalse) {
+			if (!delta.equals(BDDACLWrapper.bddFalse)) {
 				System.out.println(delta);
 				System.out.println(changeset);
 				System.err.println("Delta not transferred");
@@ -189,17 +188,17 @@ public abstract class Element {
 	}
 
 	public void UpdatePortPredicateMap(ArrayList<ChangeTuple> change_set, ArrayList<ChangeTuple> copyto_set,
-			ArrayList<ChangeTuple> remove_set, HashMap<String, HashSet<Integer>> moved_batch_aps,
-			HashMap<Integer, HashSet<Integer>> pred_aps,
-			HashMap<Integer, HashMap<String, HashSet<String>>> remove_ports,
-			HashMap<Integer, HashMap<String, HashSet<String>>> add_ports) {
+			ArrayList<ChangeTuple> remove_set, HashMap<String, HashSet<CFLOBDD>> moved_batch_aps,
+			HashMap<CFLOBDD, HashSet<CFLOBDD>> pred_aps,
+			HashMap<CFLOBDD, HashMap<String, HashSet<String>>> remove_ports,
+			HashMap<CFLOBDD, HashMap<String, HashSet<String>>> add_ports) {
 		// create a new map
 		if (moved_batch_aps.containsKey(name) == false) {
-			HashSet<Integer> key_moved_aps = new HashSet<Integer>();
+			HashSet<CFLOBDD> key_moved_aps = new HashSet<CFLOBDD>();
 			moved_batch_aps.put(name, key_moved_aps);
 		}
 		long time_start = System.nanoTime();
-		HashMap<Pair<HashSet<String>, HashSet<String>>, HashSet<Integer>> simplified = new HashMap<Pair<HashSet<String>, HashSet<String>>, HashSet<Integer>>();
+		HashMap<Pair<HashSet<String>, HashSet<String>>, HashSet<CFLOBDD>> simplified = new HashMap<Pair<HashSet<String>, HashSet<String>>, HashSet<CFLOBDD>>();
 		for (ChangeTuple ct : change_set) {
 			Pair<HashSet<String>, HashSet<String>> key = new Pair<HashSet<String>, HashSet<String>>(ct.from_ports,
 					ct.to_ports);
@@ -273,23 +272,23 @@ public abstract class Element {
 	}
 
 	private void updatePPMChange(Types type, ArrayList<ChangeTuple> changeset,
-			HashMap<String, HashSet<Integer>> moved_aps, HashMap<Integer, HashSet<Integer>> pred_aps,
-			HashMap<Integer, HashMap<String, HashSet<String>>> remove_ports,
-			HashMap<Integer, HashMap<String, HashSet<String>>> add_ports) {
+			HashMap<String, HashSet<CFLOBDD>> moved_aps, HashMap<CFLOBDD, HashSet<CFLOBDD>> pred_aps,
+			HashMap<CFLOBDD, HashMap<String, HashSet<String>>> remove_ports,
+			HashMap<CFLOBDD, HashMap<String, HashSet<String>>> add_ports) {
 		// create a new map
 		if (moved_aps.containsKey(name) == false) {
-			HashSet<Integer> key_moved_aps = new HashSet<Integer>();
+			HashSet<CFLOBDD> key_moved_aps = new HashSet<CFLOBDD>();
 			moved_aps.put(name, key_moved_aps);
 		}
-		HashMap<String, HashSet<Integer>> remove = new HashMap<String, HashSet<Integer>>();
-		HashMap<String, HashSet<Integer>> add = new HashMap<String, HashSet<Integer>>();
+		HashMap<String, HashSet<CFLOBDD>> remove = new HashMap<String, HashSet<CFLOBDD>>();
+		HashMap<String, HashSet<CFLOBDD>> add = new HashMap<String, HashSet<CFLOBDD>>();
 		Iterator<ChangeTuple> it = changeset.iterator();
 		ArrayList<ChangeTuple> processed = new ArrayList<ChangeTuple>();
 		while (it.hasNext()) {
 			ChangeTuple item = it.next();
 			HashSet<String> from_ports = item.from_ports;
 			HashSet<String> to_ports = item.to_ports;
-			HashSet<Integer> retained_set = new HashSet<Integer>(item.delta_set);
+			HashSet<CFLOBDD> retained_set = new HashSet<CFLOBDD>(item.delta_set);
 
 			String from_port = from_ports.iterator().next();
 			// fast track 1: delta is in the AP set of port from_port
@@ -319,7 +318,7 @@ public abstract class Element {
 						if (add.containsKey(port)) {
 							add.get(port).addAll(retained_set);
 						} else {
-							add.put(port, new HashSet<Integer>(retained_set));
+							add.put(port, new HashSet<CFLOBDD>(retained_set));
 						}
 					}
 				}
@@ -328,25 +327,25 @@ public abstract class Element {
 						if (remove.containsKey(port)) {
 							remove.get(port).addAll(retained_set);
 						} else {
-							remove.put(port, new HashSet<Integer>(retained_set));
+							remove.put(port, new HashSet<CFLOBDD>(retained_set));
 						}
 					}
 				}
 			}
-			HashSet<Integer> delta_set = new HashSet<Integer>(item.delta_set);
+			HashSet<CFLOBDD> delta_set = new HashSet<CFLOBDD>(item.delta_set);
 			delta_set.removeAll(retained_set);
 			if (delta_set.isEmpty()) {
 				processed.add(item);
 				continue;
 			}
 
-			int[] delta_array = new int[delta_set.size()];
+			CFLOBDD[] delta_array = new CFLOBDD[delta_set.size()];
 			int index = 0;
-			for (Integer delta : delta_set) {
-				delta_array[index] = delta.intValue();
+			for (CFLOBDD delta : delta_set) {
+				delta_array[index] = delta;
 				index++;
 			}
-			int delta = bdd.OrInBatch(delta_array);
+			CFLOBDD delta = bdd.OrInBatch(delta_array);
 			bdd.DerefInBatch(delta_array);
 			// !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 			// for(String p3 : item.to_ports)
@@ -356,8 +355,8 @@ public abstract class Element {
 			// delta = bdd.diffto(delta,bdd3);
 			// }
 			// }
-			HashSet<Integer> transfer_aps = new HashSet<Integer>();
-			int pred = delta;
+			HashSet<CFLOBDD> transfer_aps = new HashSet<CFLOBDD>();
+			CFLOBDD pred = delta;
 			if (pred_aps.containsKey(delta)) {
 				transfer_aps.addAll(pred_aps.get(delta));
 				moved_aps.get(name).addAll(pred_aps.get(delta));
@@ -366,7 +365,7 @@ public abstract class Element {
 						if (add.containsKey(port)) {
 							add.get(port).addAll(transfer_aps);
 						} else {
-							add.put(port, new HashSet<Integer>(transfer_aps));
+							add.put(port, new HashSet<CFLOBDD>(transfer_aps));
 						}
 					}
 				}
@@ -375,7 +374,7 @@ public abstract class Element {
 						if (remove.containsKey(port)) {
 							remove.get(port).addAll(transfer_aps);
 						} else {
-							remove.put(port, new HashSet<Integer>(transfer_aps));
+							remove.put(port, new HashSet<CFLOBDD>(transfer_aps));
 						}
 					}
 				}
@@ -383,28 +382,28 @@ public abstract class Element {
 				continue;
 			}
 
-			HashSet<Integer> apset = new HashSet<Integer>(port_aps_raw.get(from_port));
-			HashMap<Integer, Pair<Integer, Integer>> split_tuple = new HashMap<Integer, Pair<Integer, Integer>>();
-			Iterator<Integer> ap_it = apset.iterator();
-			while (ap_it.hasNext() && delta != BDDACLWrapper.BDDFalse) {
-				int ap = ap_it.next();
-				int intersect = bdd.getBDD().ref(bdd.getBDD().and(delta, ap));
-				if (intersect != BDDACLWrapper.BDDFalse) {
-					if (intersect != ap) {
-						int dif = bdd.diff(ap, intersect);
+			HashSet<CFLOBDD> apset = new HashSet<CFLOBDD>(port_aps_raw.get(from_port));
+			HashMap<CFLOBDD, Pair<CFLOBDD, CFLOBDD>> split_tuple = new HashMap<CFLOBDD, Pair<CFLOBDD, CFLOBDD>>();
+			Iterator<CFLOBDD> ap_it = apset.iterator();
+			while (ap_it.hasNext() && !delta.equals(BDDACLWrapper.bddFalse)) {
+				CFLOBDD ap = ap_it.next();
+				CFLOBDD intersect = CFLOBDD.and(delta, ap);
+				if (!intersect.equals(BDDACLWrapper.bddFalse)) {
+					if (!intersect.equals(ap)) {
+						CFLOBDD dif = CFLOBDD.diff(ap, intersect);
 						// split the AP in AP Set
-						split_tuple.put(ap, new Pair<Integer, Integer>(dif, bdd.getBDD().ref(intersect)));
+						split_tuple.put(ap, new Pair<CFLOBDD, CFLOBDD>(dif, intersect.clone()));
 					}
 					// locally transfer the AP from from_port to to_port
 					// update batch moved aps because of transfering
 					transfer_aps.add(intersect);
 					delta = bdd.diffto(delta, intersect);
-					bdd.getBDD().deref(intersect);
+					intersect.deref();
 				}
 			}
 
 			// way 1
-			if (delta != BDDACLWrapper.BDDFalse) {
+			if (!delta.equals(BDDACLWrapper.bddFalse)) {
 				// for(String p3 : item.to_ports)
 				// {
 				// for(int bdd3 : port_aps_raw.get(p3))
@@ -465,14 +464,14 @@ public abstract class Element {
 			// }
 			// processed.add(item);
 
-			for (Integer ap : split_tuple.keySet()) {
-				Pair<Integer, Integer> pair = split_tuple.get(ap);
-				int dif = pair.getKey();
-				int intersect = pair.getValue();
+			for (CFLOBDD ap : split_tuple.keySet()) {
+				Pair<CFLOBDD, CFLOBDD> pair = split_tuple.get(ap);
+				CFLOBDD dif = pair.getKey();
+				CFLOBDD intersect = pair.getValue();
 				apc.UpdateSplitAP(ap, dif, intersect);
 				// update batch moved aps because of splitting up
 				for (String key : moved_aps.keySet()) {
-					HashSet<Integer> key_aps = moved_aps.get(key);
+					HashSet<CFLOBDD> key_aps = moved_aps.get(key);
 					if (key_aps.contains(ap)) {
 						key_aps.remove(ap);
 						key_aps.add(dif);
@@ -481,7 +480,7 @@ public abstract class Element {
 				}
 				if (type.equals(Types.Transfer) || type.equals(Types.Copy)) {
 					for (String key : add.keySet()) {
-						HashSet<Integer> key_aps = add.get(key);
+						HashSet<CFLOBDD> key_aps = add.get(key);
 						if (key_aps.contains(ap)) {
 							key_aps.remove(ap);
 							key_aps.add(dif);
@@ -491,7 +490,7 @@ public abstract class Element {
 				}
 				if (type.equals(Types.Transfer) || type.equals(Types.Remove)) {
 					for (String key : remove.keySet()) {
-						HashSet<Integer> key_aps = remove.get(key);
+						HashSet<CFLOBDD> key_aps = remove.get(key);
 						if (key_aps.contains(ap)) {
 							key_aps.remove(ap);
 							key_aps.add(dif);
@@ -499,8 +498,8 @@ public abstract class Element {
 						}
 					}
 				}
-				for (Integer key : pred_aps.keySet()) {
-					HashSet<Integer> key_aps = pred_aps.get(key);
+				for (CFLOBDD key : pred_aps.keySet()) {
+					HashSet<CFLOBDD> key_aps = pred_aps.get(key);
 					if (key_aps.contains(ap)) {
 						key_aps.remove(ap);
 						key_aps.add(dif);
@@ -534,7 +533,7 @@ public abstract class Element {
 					if (add.containsKey(port)) {
 						add.get(port).addAll(transfer_aps);
 					} else {
-						add.put(port, new HashSet<Integer>(transfer_aps));
+						add.put(port, new HashSet<CFLOBDD>(transfer_aps));
 					}
 				}
 			}
@@ -543,18 +542,18 @@ public abstract class Element {
 					if (remove.containsKey(port)) {
 						remove.get(port).addAll(transfer_aps);
 					} else {
-						remove.put(port, new HashSet<Integer>(transfer_aps));
+						remove.put(port, new HashSet<CFLOBDD>(transfer_aps));
 					}
 				}
 			}
 			apset = null;
-			pred_aps.put(pred, new HashSet<Integer>(transfer_aps));
+			pred_aps.put(pred, new HashSet<CFLOBDD>(transfer_aps));
 		}
 		changeset.removeAll(processed);
 		if (type.equals(Types.Transfer) || type.equals(Types.Remove)) {
 			for (String port : remove.keySet()) {
 				RemoveAPs(port, remove.get(port));
-				for (int ap : remove.get(port)) {
+				for (CFLOBDD ap : remove.get(port)) {
 					if (remove_ports.containsKey(ap)) {
 						if (remove_ports.get(ap).containsKey(name)) {
 							remove_ports.get(ap).get(name).add(port);
@@ -576,7 +575,7 @@ public abstract class Element {
 		if (type.equals(Types.Transfer) || type.equals(Types.Copy)) {
 			for (String port : add.keySet()) {
 				AddAPs(port, add.get(port));
-				for (int ap : add.get(port)) {
+				for (CFLOBDD ap : add.get(port)) {
 					if (add_ports.containsKey(ap)) {
 						if (add_ports.get(ap).containsKey(name)) {
 							add_ports.get(ap).get(name).add(port);
@@ -597,12 +596,12 @@ public abstract class Element {
 		}
 	}
 
-	public void UpdateAPSetSplit(String portname, int origin, int parta, int partb, boolean isACL) {
+	public void UpdateAPSetSplit(String portname, CFLOBDD origin, CFLOBDD parta, CFLOBDD partb, boolean isACL) {
 		// LOG.INFO("spliting " + name + "-" + portname + ": " + origin + "->" + parta +
 		// "," + partb);
 		// LOG.log("spliting " + name + "-" + portname + ": " + origin + "->" + parta +
 		// "," + partb);
-		HashSet<Integer> apset = port_aps_raw.get(portname);
+		HashSet<CFLOBDD> apset = port_aps_raw.get(portname);
 		if (!apset.contains(origin)) {
 			System.err.println("spliting " + name + "-" + portname + ": " + origin + "->" + parta + "," + partb);
 			System.err.println("Error2: " + apset);
@@ -613,7 +612,7 @@ public abstract class Element {
 		apset.add(partb);
 	}
 
-	public void UpdateAPSetSplit(int origin, int parta, int partb, boolean isACL) {
+	public void UpdateAPSetSplit(CFLOBDD origin, CFLOBDD parta, CFLOBDD partb, boolean isACL) {
 		for (String port : port_aps_raw.keySet()) {
 			if (port_aps_raw.get(port).contains(origin)) {
 				UpdateAPSetSplit(port, origin, parta, partb, false);
@@ -621,11 +620,11 @@ public abstract class Element {
 		}
 	}
 
-	void CopyOneAP_noAPK(String from_port, String to_port, int delta) {
+	void CopyOneAP_noAPK(String from_port, String to_port, CFLOBDD delta) {
 		port_aps_raw.get(to_port).add(delta);
 	}
 
-	public void CopyOneAP(String from_port, String to_port, int delta) {
+	public void CopyOneAP(String from_port, String to_port, CFLOBDD delta) {
 		// move the ap from from_port to to_port
 		// LOG.INFO("transfering " + name + ": " + from_port + "-->" + to_port + ": " +
 		// delta);
@@ -636,14 +635,14 @@ public abstract class Element {
 		apc.UpdateCopyAP(new PositionTuple(name, from_port), new PositionTuple(name, to_port), delta);
 	}
 
-	public void AddAPs(String to_port, HashSet<Integer> aps) {
+	public void AddAPs(String to_port, HashSet<CFLOBDD> aps) {
 		// move the ap from from_port to to_port
 		// LOG.INFO("transfering " + name + ": " + from_port + "-->" + to_port + ": " +
 		// delta);
 		port_aps_raw.get(to_port).addAll(aps);
 	}
 
-	public void RemoveOneAP(String from_port, String to_port, int delta) {
+	public void RemoveOneAP(String from_port, String to_port, CFLOBDD delta) {
 		// move the ap from from_port to to_port
 		// LOG.INFO("transfering " + name + ": " + from_port + "-->" + to_port + ": " +
 		// delta);
@@ -652,18 +651,18 @@ public abstract class Element {
 		}
 	}
 
-	public void RemoveAPs(String from_port, HashSet<Integer> aps) {
+	public void RemoveAPs(String from_port, HashSet<CFLOBDD> aps) {
 		// move the ap from from_port to to_port
 		// LOG.INFO("transfering " + name + ": " + from_port + "-->" + to_port + ": " +
 		// delta);
-		for (int delta : aps) {
+		for (CFLOBDD delta : aps) {
 			RemoveOneAP(from_port, "default", delta);
 		}
 	}
 
-	public void UpdateAPSetMergeBatch(String portname, int merged_ap, HashSet<Integer> aps, boolean isACL) {
+	public void UpdateAPSetMergeBatch(String portname, CFLOBDD merged_ap, HashSet<CFLOBDD> aps, boolean isACL) {
 		// LOG.INFO("merging " + name + "-" + portname + ": " + aps + "->" + merged_ap);
-		HashSet<Integer> apset = port_aps_raw.get(portname);
+		HashSet<CFLOBDD> apset = port_aps_raw.get(portname);
 		if (!apset.containsAll(aps)) {
 			System.err.println("merging " + name + "-" + portname + ": " + aps + "->" + merged_ap);
 			System.err.println(apset);
@@ -674,7 +673,7 @@ public abstract class Element {
 		apset.add(merged_ap);
 	}
 
-	public void UpdateAPSetMergeBatch(HashSet<String> ports, int merged_ap, HashSet<Integer> aps, boolean isACL) {
+	public void UpdateAPSetMergeBatch(HashSet<String> ports, CFLOBDD merged_ap, HashSet<CFLOBDD> aps, boolean isACL) {
 		// LOG.INFO("merging " + name + "-" + portname + ": " + aps + "->" + merged_ap);
 		for (String port : ports) {
 			UpdateAPSetMergeBatch(port, merged_ap, aps, isACL);
@@ -682,10 +681,10 @@ public abstract class Element {
 	}
 
 	// new added
-	public void UpdateAPSetMerge(String portname, int merged_ap, int ap1, int ap2, boolean isACL) {
+	public void UpdateAPSetMerge(String portname, CFLOBDD merged_ap, CFLOBDD ap1, CFLOBDD ap2, boolean isACL) {
 		// LOG.INFO("merging " + name + "-" + portname + ": " + ap1 + "," + ap2 + "->" +
 		// merged_ap);
-		HashSet<Integer> apset = port_aps_raw.get(portname);
+		HashSet<CFLOBDD> apset = port_aps_raw.get(portname);
 		if (!apset.contains(ap1) || !apset.contains(ap2)) {
 			System.err.println("Error2: " + ap1 + " or " + ap2);
 			System.exit(1);

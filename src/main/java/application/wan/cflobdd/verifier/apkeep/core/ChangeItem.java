@@ -1,11 +1,13 @@
-package application.wan.bdd.verifier.apkeep.core;
+package application.wan.cflobdd.verifier.apkeep.core;
+
+import org.ants.cflobdd.CFLOBDD;
 
 public class ChangeItem {
 	public String from_port;
 	public String to_port;
-	public int delta;
+	public CFLOBDD delta;
 
-	public ChangeItem(String port1, String port2, int packets) {
+	public ChangeItem(String port1, String port2, CFLOBDD packets) {
 		from_port = port1;
 		to_port = port2;
 		delta = packets;
@@ -34,6 +36,6 @@ public class ChangeItem {
 
 	@Override
 	public int hashCode() {
-		return from_port.hashCode() + to_port.hashCode() + new Integer(delta).hashCode();
+		return from_port.hashCode() + to_port.hashCode() + delta.hashCode();
 	}
 }

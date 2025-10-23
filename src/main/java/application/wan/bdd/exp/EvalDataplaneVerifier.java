@@ -88,8 +88,8 @@ public class EvalDataplaneVerifier {
 
     public static void main(String[] args) throws IOException {
         UtilityTools.split_str = "_";
-        String configPath = "/data/zcli-data/network-decision-diagram/datasets/wan/purdue/pd";
-        String ACL_Path = "/data/zcli-data/network-decision-diagram/datasets/wan/purdue/purdue";
+        String configPath = "/Users/bytedance/data/purdue/pd";
+        String ACL_Path = "/Users/bytedance/data/purdue/purdue";
 
         runFattreeUpdate(configPath, ACL_Path);
     }

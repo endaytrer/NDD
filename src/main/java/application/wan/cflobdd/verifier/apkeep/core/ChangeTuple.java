@@ -1,17 +1,19 @@
-package application.wan.bdd.verifier.apkeep.core;
+package application.wan.cflobdd.verifier.apkeep.core;
 
 import java.util.HashSet;
+
+import org.ants.cflobdd.CFLOBDD;
 
 public class ChangeTuple {
 	public HashSet<String> from_ports;
 	public HashSet<String> to_ports;
-	public HashSet<Integer> delta_set;
+	public HashSet<CFLOBDD> delta_set;
 
-	public ChangeTuple(HashSet<String> ports1, HashSet<String> ports2, HashSet<Integer> set) {
+	public ChangeTuple(HashSet<String> ports1, HashSet<String> ports2, HashSet<CFLOBDD> set) {
 		// TODO Auto-generated constructor stub
 		from_ports = new HashSet<String>(ports1);
 		to_ports = new HashSet<String>(ports2);
-		delta_set = new HashSet<Integer>(set);
+		delta_set = new HashSet<CFLOBDD>(set);
 	}
 
 	@Override

@@ -80,9 +80,9 @@ public class EvalDataplaneVerifierNDDAP {
 
     public static void main(String[] args) throws IOException {
         UtilityTools.split_str = "_";
-        String configPath = "/data/zcli-data/network-decision-diagram/datasets/wan/purdue/pd";
-        String ACL_Usage_Path = "/data/zcli-data/network-decision-diagram/datasets/wan/purdue/purdue/acls/usage";
-        String ACL_Rule_Path = "/data/zcli-data/network-decision-diagram/datasets/wan/purdue/purdue/acl_rule";
+        String configPath = "/Users/bytedance/data/purdue/pd";
+        String ACL_Usage_Path = "/Users/bytedance/data/purdue/purdue/acls/usage";
+        String ACL_Rule_Path = "/Users/bytedance/data/purdue/purdue/acl_rule";
 
         runFattreeUpdate(configPath, ACL_Usage_Path, ACL_Rule_Path);
     }

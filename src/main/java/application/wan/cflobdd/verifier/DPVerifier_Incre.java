@@ -1,14 +1,12 @@
-package application.wan.bdd.verifier;
+package application.wan.cflobdd.verifier;
 
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.*;
 
-import org.ants.jndd.diagram.AtomizedNDD;
-
-import application.wan.bdd.verifier.apkeep.checker.Checker;
-import application.wan.bdd.verifier.apkeep.core.Network;
+import application.wan.cflobdd.verifier.apkeep.checker.Checker;
+import application.wan.cflobdd.verifier.apkeep.core.Network;
 
 public class DPVerifier_Incre {
     public static boolean getSplitNum = false;

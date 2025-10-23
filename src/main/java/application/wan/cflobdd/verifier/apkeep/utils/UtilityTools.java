@@ -1,4 +1,4 @@
-package application.wan.bdd.verifier.apkeep.utils;
+package application.wan.cflobdd.verifier.apkeep.utils;
 
 import java.io.BufferedReader;
 import java.io.FileNotFoundException;
@@ -12,6 +12,8 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import org.ants.cflobdd.CFLOBDD;
 
 public class UtilityTools {
 
@@ -41,10 +43,10 @@ public class UtilityTools {
 		return contents;
 	}
 
-	public static int[] HashSetToArray(HashSet<Integer> hashset) {
-		int[] intarray = new int[hashset.size()];
+	public static CFLOBDD[] HashSetToArray(HashSet<CFLOBDD> hashset) {
+		CFLOBDD[] intarray = new CFLOBDD[hashset.size()];
 		int i = 0;
-		for (int element : hashset) {
+		for (CFLOBDD element : hashset) {
 			intarray[i++] = element;
 		}
 		return intarray;

@@ -1,56 +1,58 @@
-package application.wan.bdd.verifier.common;
+package application.wan.cflobdd.verifier.common;
+
+import org.ants.cflobdd.CFLOBDD;
 
 public class RewriteRule {
 
     public String name;
 
-    public int field_bdd;
-    public int new_val_bdd;
-    public int old_pkt_bdd;
+    public CFLOBDD field_bdd;
+    public CFLOBDD new_val_bdd;
+    public CFLOBDD old_pkt_bdd;
 
     // public String new_dst_ip;
     public int priority;
 
     public RewriteRule(long old_src_prefix, int old_src_len, long old_dst_prefix, int old_dst_len, long new_src_prefix,
             int new_src_len, long new_dst_prefix, int new_dst_len, String rname, int p, BDDACLWrapper baw) {
-        int old_src;
+        CFLOBDD old_src;
         if (old_src_len == 0) {
-            old_src = baw.BDDTrue;
+            old_src = BDDACLWrapper.bddTrue.clone();
         } else {
             old_src = baw.encodeSrcIPPrefix(old_src_prefix, old_src_len);
         }
-        int old_dst;
+        CFLOBDD old_dst;
         if (old_dst_len == 0) {
-            old_dst = baw.BDDTrue;
+            old_dst = BDDACLWrapper.bddTrue.clone();
         } else {
             old_dst = baw.encodeDstIPPrefix(old_dst_prefix, old_dst_len);
         }
-        old_pkt_bdd = baw.aclBDD.ref(baw.aclBDD.and(old_src, old_dst));
-        baw.aclBDD.deref(old_src);
-        baw.aclBDD.deref(old_dst);
+        old_pkt_bdd = CFLOBDD.and(old_src, old_dst);
+        old_src.deref();
+        old_dst.deref();
 
-        int new_src;
+        CFLOBDD new_src;
         if (new_src_len == 0) {
-            new_src = baw.BDDTrue;
+            new_src = BDDACLWrapper.bddTrue.clone();
         } else {
             new_src = baw.encodeSrcIPPrefix(new_src_prefix, new_src_len);
         }
-        int new_dst;
+        CFLOBDD new_dst;
         if (new_dst_len == 0) {
-            new_dst = baw.BDDTrue;
+            new_dst = BDDACLWrapper.bddTrue.clone();
         } else {
             new_dst = baw.encodeDstIPPrefix(new_dst_prefix, new_dst_len);
         }
-        new_val_bdd = baw.aclBDD.ref(baw.aclBDD.and(new_src, new_dst));
-        baw.aclBDD.deref(new_src);
-        baw.aclBDD.deref(new_dst);
+        new_val_bdd = CFLOBDD.and(new_src, new_dst);
+        new_src.deref();
+        new_dst.deref();
 
         field_bdd = baw.IPField;
         name = rname;
         priority = p;
     }
 
-    public RewriteRule(int old_val, int field, int new_val, String rname, int p) {
+    public RewriteRule(CFLOBDD old_val, CFLOBDD field, CFLOBDD new_val, String rname, int p) {
         old_pkt_bdd = old_val;
         field_bdd = field;
         new_val_bdd = new_val;

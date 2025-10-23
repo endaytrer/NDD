@@ -125,6 +125,6 @@ public class BDDSolution {
         // Solution(4);
         // Solution(5);
         // Solution(6);
-        System.out.println(Solution(12));
+        System.out.println(Solution(8));
     }
 }

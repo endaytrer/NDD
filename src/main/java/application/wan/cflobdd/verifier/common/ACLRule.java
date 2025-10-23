@@ -40,9 +40,12 @@
  * THE SOFTWARE.
  */
 
-package application.wan.bdd.verifier.common;
+package application.wan.cflobdd.verifier.common;
 
 import java.io.Serializable;
+
+import org.ants.cflobdd.CFLOBDD;
+
 import jdd.bdd.BDD;
 
 public class ACLRule implements Serializable {
@@ -90,9 +93,9 @@ public class ACLRule implements Serializable {
 
 	public int priority;
 
-	int val_bdd;
-	int permit_bdd;
-	int deny_bdd;
+	CFLOBDD val_bdd;
+	CFLOBDD permit_bdd;
+	CFLOBDD deny_bdd;
 	boolean visible;
 
 	public void set_visible(boolean visible) {
@@ -103,13 +106,13 @@ public class ACLRule implements Serializable {
 		return visible;
 	}
 
-	public void insert_vals(int val_bdd, int permit_bdd, int deny_bdd) {
+	public void insert_vals(CFLOBDD val_bdd, CFLOBDD permit_bdd, CFLOBDD deny_bdd) {
 		this.val_bdd = val_bdd;
 		this.permit_bdd = permit_bdd;
 		this.deny_bdd = deny_bdd;
 	}
 
-	public int get_val_bdd() {
+	public CFLOBDD get_val_bdd() {
 		return val_bdd;
 	}
 
@@ -120,18 +123,18 @@ public class ACLRule implements Serializable {
 	 * @param new_deny
 	 * @param bdd
 	 */
-	public void update_bdds(int new_permit, int new_deny, BDD bdd) {
-		bdd.deref(permit_bdd);
-		bdd.deref(deny_bdd);
+	public void update_bdds(CFLOBDD new_permit, CFLOBDD new_deny, BDD bdd) {
+		permit_bdd.deref();
+		deny_bdd.deref();
 		this.permit_bdd = new_permit;
 		this.deny_bdd = new_deny;
 	}
 
-	public int get_permit() {
+	public CFLOBDD get_permit() {
 		return permit_bdd;
 	}
 
-	public int get_deny() {
+	public CFLOBDD get_deny() {
 		return deny_bdd;
 	}
 
@@ -163,9 +166,9 @@ public class ACLRule implements Serializable {
 
 		priority = -1;
 		visible = true;
-		val_bdd = BDDACLWrapper.BDDFalse;
-		permit_bdd = BDDACLWrapper.BDDFalse;
-		deny_bdd = BDDACLWrapper.BDDFalse;
+		val_bdd = BDDACLWrapper.bddFalse.clone();
+		permit_bdd = BDDACLWrapper.bddFalse.clone();
+		deny_bdd = BDDACLWrapper.bddFalse.clone();
 	}
 
 	public ACLRule(String rulestr) {

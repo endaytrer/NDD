@@ -1,26 +1,26 @@
-package application.wan.bdd.verifier.apkeep.core;
+package application.wan.cflobdd.verifier.apkeep.core;
 
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.*;
 
-import java.io.FileNotFoundException;
+import org.ants.cflobdd.CFLOBDD;
+
 import java.io.PrintWriter;
 
-import application.wan.bdd.exp.EvalDataplaneVerifier;
-import application.wan.bdd.verifier.DPVerifier;
-import application.wan.bdd.verifier.apkeep.checker.TranverseNode;
-import application.wan.bdd.verifier.apkeep.element.ACLElement;
-import application.wan.bdd.verifier.apkeep.element.Element;
-import application.wan.bdd.verifier.apkeep.element.ForwardElement;
-import application.wan.bdd.verifier.apkeep.element.NATElement;
-import application.wan.bdd.verifier.apkeep.utils.UtilityTools;
-import application.wan.bdd.verifier.common.ACLRule;
-import application.wan.bdd.verifier.common.BDDACLWrapper;
-import application.wan.bdd.verifier.common.PositionTuple;
+import application.wan.cflobdd.exp.EvalDataplaneVerifier;
+import application.wan.cflobdd.verifier.DPVerifier;
+import application.wan.cflobdd.verifier.apkeep.checker.TranverseNode;
+import application.wan.cflobdd.verifier.apkeep.element.ACLElement;
+import application.wan.cflobdd.verifier.apkeep.element.Element;
+import application.wan.cflobdd.verifier.apkeep.element.ForwardElement;
+import application.wan.cflobdd.verifier.apkeep.element.NATElement;
+import application.wan.cflobdd.verifier.apkeep.utils.UtilityTools;
+import application.wan.cflobdd.verifier.common.ACLRule;
+import application.wan.cflobdd.verifier.common.BDDACLWrapper;
+import application.wan.cflobdd.verifier.common.PositionTuple;
 
-import application.wan.ndd.exp.EvalDataplaneVerifierNDDAP;
 import javafx.util.Pair;
 
 public class Network {
@@ -67,7 +67,7 @@ public class Network {
 		FWelements = new HashMap<String, ForwardElement>();
 		ACLelements = new HashMap<String, ACLElement>();
 		ACLelements_application = new HashMap<String, ACLElement>();
-		NATelements = new HashMap();
+		NATelements = new HashMap<String, NATElement>();
 
 		bdd_engine = new BDDACLWrapper();
 		apk = null;
@@ -332,24 +332,24 @@ public class Network {
 			}
 		}
 
-		apk.AP.add(bdd_engine.BDDTrue);
+		apk.AP.add(BDDACLWrapper.bddTrue.clone());
 		if (EvalDataplaneVerifier.divideACL) {
-			ACL_apk.AP.add(bdd_engine.BDDTrue);
+			ACL_apk.AP.add(BDDACLWrapper.bddTrue.clone());
 		}
 
-		apk.MergeAP = true;
+		APKeeper.MergeAP = true;
 		if (EvalDataplaneVerifier.divideACL) {
-			ACL_apk.MergeAP = true;
+			APKeeper.MergeAP = true;
 		}
 	}
 
 	/*
 	 * Process different types of rule update
 	 */
-	public HashMap<String, HashSet<Integer>> UpdateBatchRules(ArrayList<String> rules, ArrayList<String> acl_rules)
+	public HashMap<String, HashSet<CFLOBDD>> UpdateBatchRules(ArrayList<String> rules, ArrayList<String> acl_rules)
 			throws IOException {
 		long t0 = System.nanoTime();
-		HashMap<String, HashSet<Integer>> moved_aps = new HashMap<String, HashSet<Integer>>();
+		HashMap<String, HashSet<CFLOBDD>> moved_aps = new HashMap<String, HashSet<CFLOBDD>>();
 		HashMap<String, HashMap<String, HashSet<Pair<String, String>>>> fwd_rules = new HashMap<String, HashMap<String, HashSet<Pair<String, String>>>>();
 		for (String linestr : rules) {
 			addFWDRule(fwd_rules, linestr);
@@ -406,15 +406,15 @@ public class Network {
 		PrintWriter pw = new PrintWriter(fw);
 		for (String elementName : acl_application.keySet()) {
 			ACLElement aclElement = ACLelements.get(elementName);
-			for (Map.Entry<String, HashSet<Integer>> entry : aclElement.port_aps_raw.entrySet()) {
+			for (Map.Entry<String, HashSet<CFLOBDD>> entry : aclElement.port_aps_raw.entrySet()) {
 				String portName = entry.getKey();
-				HashSet<Integer> atoms = entry.getValue();
-				int predicate = 0;
-				for (int atom : atoms) {
-					predicate = bdd_engine.orto(predicate, atom);
+				HashSet<CFLOBDD> atoms = entry.getValue();
+				CFLOBDD predicate = BDDACLWrapper.bddFalse.clone();
+				for (CFLOBDD atom : atoms) {
+					predicate.orWith(atom);
 				}
-				pw.println(elementName + " " + portName + " " + bdd_engine.getBDD().satCount(predicate));
-				bdd_engine.getBDD().deref(predicate);
+				pw.println(elementName + " " + portName + " " + predicate.satCount());
+				predicate.deref();
 			}
 		}
 		pw.flush();
@@ -507,7 +507,7 @@ public class Network {
 		fwd_rules.put(ip, rules);
 	}
 
-	protected ArrayList<ChangeItem> UpdateACLRule(String linestr, HashMap<String, HashSet<Integer>> moved_aps) {
+	protected ArrayList<ChangeItem> UpdateACLRule(String linestr, HashMap<String, HashSet<CFLOBDD>> moved_aps) {
 		String[] tokens = linestr.split(" ");
 
 		ACLElement e = (ACLElement) ACLelements.get(tokens[2]);
@@ -544,7 +544,7 @@ public class Network {
 	}
 
 	protected void updateFWDRuleBatch(HashMap<String, HashMap<String, HashSet<Pair<String, String>>>> fwd_rules,
-			HashMap<String, HashSet<Integer>> moved_aps) {
+			HashMap<String, HashSet<CFLOBDD>> moved_aps) {
 		long t0 = System.nanoTime();
 		ArrayList<String> updated_prefix = new ArrayList<String>();
 		HashSet<String> updated_elements = new HashSet<String>();
@@ -596,9 +596,9 @@ public class Network {
 
 		long t2 = System.nanoTime();
 
-		HashMap<Integer, HashSet<Integer>> pred_aps = new HashMap<Integer, HashSet<Integer>>();
-		HashMap<Integer, HashMap<String, HashSet<String>>> remove_ports = new HashMap<Integer, HashMap<String, HashSet<String>>>();
-		HashMap<Integer, HashMap<String, HashSet<String>>> add_ports = new HashMap<Integer, HashMap<String, HashSet<String>>>();
+		HashMap<CFLOBDD, HashSet<CFLOBDD>> pred_aps = new HashMap<CFLOBDD, HashSet<CFLOBDD>>();
+		HashMap<CFLOBDD, HashMap<String, HashSet<String>>> remove_ports = new HashMap<CFLOBDD, HashMap<String, HashSet<String>>>();
+		HashMap<CFLOBDD, HashMap<String, HashSet<String>>> add_ports = new HashMap<CFLOBDD, HashMap<String, HashSet<String>>>();
 		for (String element_name : updated_elements) {
 			ForwardElement e = (ForwardElement) FWelements.get(element_name);
 			if (e == null) {
@@ -609,14 +609,14 @@ public class Network {
 					remove_set.get(element_name), moved_aps, pred_aps, remove_ports, add_ports);
 		}
 		long t3 = System.nanoTime();
-		for (int ap : remove_ports.keySet()) {
+		for (CFLOBDD ap : remove_ports.keySet()) {
 			if (add_ports.containsKey(ap)) {
 				apk.UpdateTransferAPBatch(ap, remove_ports.get(ap), add_ports.get(ap));
 			} else {
 				apk.UpdateTransferAPBatch(ap, remove_ports.get(ap), new HashMap<String, HashSet<String>>());
 			}
 		}
-		for (int ap : add_ports.keySet()) {
+		for (CFLOBDD ap : add_ports.keySet()) {
 			if (remove_ports.containsKey(ap))
 				continue;
 			apk.UpdateTransferAPBatch(ap, new HashMap<String, HashSet<String>>(), add_ports.get(ap));
@@ -649,7 +649,7 @@ public class Network {
 	}
 
 	public void writeReachabilityMatrix(String file,
-			Hashtable<String, Hashtable<String, HashSet<Integer>>> reachable_matrix) throws IOException {
+			Hashtable<String, Hashtable<String, HashSet<CFLOBDD>>> reachable_matrix) throws IOException {
 		File output_file = new File(file);
 		FileWriter output_writer = new FileWriter(output_file);
 		for (String srcNode : reachable_matrix.keySet()) {
@@ -665,15 +665,15 @@ public class Network {
 	}
 
 	public void writeReachabilityChanges(String file,
-			HashMap<Pair<String, String>, HashMap<String, HashSet<Integer>>> reach_change) throws IOException {
+			HashMap<Pair<String, String>, HashMap<String, HashSet<CFLOBDD>>> reach_change) throws IOException {
 		File output_file = new File(file);
 		FileWriter output_writer = new FileWriter(output_file);
 		for (Pair<String, String> host_pair : reach_change.keySet()) {
-			HashSet<Integer> added_aps = reach_change.get(host_pair).get("+");
-			HashSet<Integer> removed_aps = reach_change.get(host_pair).get("-");
+			HashSet<CFLOBDD> added_aps = reach_change.get(host_pair).get("+");
+			HashSet<CFLOBDD> removed_aps = reach_change.get(host_pair).get("-");
 
 			if (added_aps != null && removed_aps != null) {
-				HashSet<Integer> retained_aps = new HashSet<>(added_aps);
+				HashSet<CFLOBDD> retained_aps = new HashSet<>(added_aps);
 				retained_aps.retainAll(removed_aps);
 
 				added_aps.removeAll(retained_aps);
@@ -692,15 +692,15 @@ public class Network {
 	}
 
 	public ArrayList<String> getReachabilityChanges(
-			HashMap<Pair<String, String>, HashMap<String, HashSet<Integer>>> reach_change) {
+			HashMap<Pair<String, String>, HashMap<String, HashSet<CFLOBDD>>> reach_change) {
 		ArrayList<String> changes = new ArrayList<>();
-		for (Map.Entry<Pair<String, String>, HashMap<String, HashSet<Integer>>> entry : reach_change.entrySet()) {
+		for (Map.Entry<Pair<String, String>, HashMap<String, HashSet<CFLOBDD>>> entry : reach_change.entrySet()) {
 			Pair<String, String> host_pair = entry.getKey();
-			HashSet<Integer> added_aps = entry.getValue().get("+");
-			HashSet<Integer> removed_aps = entry.getValue().get("-");
+			HashSet<CFLOBDD> added_aps = entry.getValue().get("+");
+			HashSet<CFLOBDD> removed_aps = entry.getValue().get("-");
 
 			if (added_aps != null && removed_aps != null) {
-				HashSet<Integer> retained_aps = new HashSet<>(added_aps);
+				HashSet<CFLOBDD> retained_aps = new HashSet<>(added_aps);
 				retained_aps.retainAll(removed_aps);
 
 				added_aps.removeAll(retained_aps);

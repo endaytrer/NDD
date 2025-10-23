@@ -10,8 +10,8 @@ public class CFLOBDD implements Cloneable {
     private static final Arena arena = Arena.ofShared();
     private static final MethodHandle moduleInitHandle, moduleDisposeHandle, createVarHandle, createTrueHandle, createFalseHandle, 
         deleteHandle, copyHandle, getRootHandle, andHandle, andToHandle, orHandle, orToHandle, minusHandle, notHandle, xorHandle,
-        xorToHandle, impliesHandle, existsHandle, forallHandle, isValidHandle, eqHandle, printHandle, getLevelHandle,
-        numSatisfyingAssignmentsHandle, getOneSatisfyingAssignmentHandle;
+        xorToHandle, impliesHandle, existsHandle, forallHandle, isValidHandle, eqHandle, printHandle, getLevelHandle, hashHandle,
+        countNodesHandle, numSatisfyingAssignmentsHandle, getOneSatisfyingAssignmentHandle;
     private long bdd_addr;
 
     static {
@@ -23,8 +23,7 @@ public class CFLOBDD implements Cloneable {
             FunctionDescriptor.ofVoid());
         try {
             moduleInitHandle.invokeWithArguments();
-
-        }catch (Throwable e) {
+        } catch (Throwable e) {
             throw new ExceptionInInitializerError(e);
         }
         createVarHandle = linker.downcallHandle(dylibs.find("CFLOBDD_createVar").orElseThrow(),
@@ -69,14 +68,43 @@ public class CFLOBDD implements Cloneable {
             FunctionDescriptor.ofVoid(ValueLayout.JAVA_LONG));
         getLevelHandle = linker.downcallHandle(dylibs.find("CFLOBDD_getLevel").orElseThrow(),
             FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG));
+        hashHandle = linker.downcallHandle(dylibs.find("CFLOBDD_hash").orElseThrow(),
+            FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG));
+        countNodesHandle = linker.downcallHandle(dylibs.find("CFLOBDD_countNodes").orElseThrow(),
+            FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG));
         numSatisfyingAssignmentsHandle = linker.downcallHandle(dylibs.find("CFLOBDD_numSatisfyingAssignments").orElseThrow(),
             FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG));
         getOneSatisfyingAssignmentHandle = linker.downcallHandle(dylibs.find("CFLOBDD_getOneSatisfyingAssignment").orElseThrow(),
             FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG));
     }
+    /// Express the immutable reference of BDD, make code clearer.
+    public class Ref implements Cloneable {
+        public final CFLOBDD bdd;
+
+        public Ref(CFLOBDD bdd) {
+            this.bdd = bdd;
+        }
+
+        @Override
+        public CFLOBDD clone() {
+            try {
+                long ans = (long) copyHandle.invokeWithArguments(bdd_addr);
+                return new CFLOBDD(ans);
+            } catch (Throwable e) {
+                throw new RuntimeException(e);
+            }
+        }
+        private CFLOBDD deref() {
+            return this.bdd;
+        }
+    }
 
     private CFLOBDD(long bdd_addr) {
         this.bdd_addr = bdd_addr;
+    }
+
+    public Ref ref() {
+        return new Ref(this);
     }
 
     @Override
@@ -248,6 +276,13 @@ public class CFLOBDD implements Cloneable {
             throw new RuntimeException(e);
         }
     }
+    public int nodeCount() {
+        try {
+            return (int) countNodesHandle.invokeWithArguments(bdd_addr);
+        } catch (Throwable e) {
+            throw new RuntimeException(e);
+        }
+    }
     public int getLevel() {
         try {
             return (int) getLevelHandle.invokeWithArguments(bdd_addr);
@@ -305,25 +340,32 @@ public class CFLOBDD implements Cloneable {
     @Override
     public int hashCode() {
         try {
-            return (int)((long) getRootHandle.invokeWithArguments(bdd_addr));
+            return (int) hashHandle.invokeWithArguments(bdd_addr);
         } catch (Throwable e) {
             throw new RuntimeException(e);
         }
     }
 
     public static void main(String[] args) {
-        CFLOBDD a = createVar(0, 2);
-        CFLOBDD b = createVar(1, 2);
-        // CFLOBDD b = createVar(1, 1);
-        // CFLOBDD c = CFLOBDD.xor(a, b);
-        int[] sat = a.oneSat();
-        System.out.println(Arrays.toString(sat));
-        System.out.println(a.satCount());
-        
-        // c.deref();
-        // b.deref();
+        CFLOBDD zero = createFalse(1);
+        CFLOBDD a = createVar(0, 1);
+        CFLOBDD b = createVar(1, 1);
+        System.out.printf("z @ %x: %x\n",zero.bdd_addr, zero.hashCode());
+        System.out.printf("a @ %x: %x\n",a.bdd_addr, a.hashCode());
+        System.out.printf("b @ %x: %x\n",b.bdd_addr, b.hashCode());
+        System.out.println(Arrays.toString(a.oneSat()));
+        // System.out.printf("b @ %x: %s\n",b.bdd_addr, Arrays.toString(a.oneSat()));
+        // System.out.printf("b @ %x: %s\n",b.bdd_addr, Arrays.toString(a.oneSat()));
+        // System.out.printf("b @ %x: %s\n",b.bdd_addr, Arrays.toString(a.oneSat()));
+        // System.out.printf("b @ %x: %s\n",b.bdd_addr, Arrays.toString(a.oneSat()));
+        // System.out.printf("b @ %x: %s\n",b.bdd_addr, Arrays.toString(a.oneSat()));
+        // System.out.printf("b @ %x: %s\n",b.bdd_addr, Arrays.toString(a.oneSat()));
+        // System.out.printf("b @ %x: %s\n",b.bdd_addr, Arrays.toString(a.oneSat()));
+        // System.out.printf("b @ %x: %s\n",b.bdd_addr, Arrays.toString(a.oneSat()));
+        // System.out.printf("b @ %x: %s\n",b.bdd_addr, Arrays.toString(a.oneSat()));
+        zero.deref();
         a.deref();
-
+        b.deref();
         dispose_module();
     }
 }

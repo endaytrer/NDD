@@ -1,17 +1,18 @@
-package application.wan.bdd.verifier.apkeep.core;
+package application.wan.cflobdd.verifier.apkeep.core;
 
 import java.util.*;
 
-import application.wan.bdd.verifier.apkeep.checker.Property;
-import application.wan.bdd.verifier.apkeep.element.ACLElement;
-import application.wan.bdd.verifier.apkeep.element.Element;
-import application.wan.bdd.verifier.apkeep.element.NATElement;
-import application.wan.bdd.verifier.apkeep.utils.Parameters;
-import application.wan.bdd.verifier.apkeep.utils.UtilityTools;
-import application.wan.bdd.verifier.common.BDDACLWrapper;
-import application.wan.bdd.verifier.common.PositionTuple;
+import application.wan.cflobdd.verifier.apkeep.checker.Property;
+import application.wan.cflobdd.verifier.apkeep.element.ACLElement;
+import application.wan.cflobdd.verifier.apkeep.element.Element;
+import application.wan.cflobdd.verifier.apkeep.element.NATElement;
+import application.wan.cflobdd.verifier.apkeep.utils.Parameters;
+import application.wan.cflobdd.verifier.apkeep.utils.UtilityTools;
+import application.wan.cflobdd.verifier.common.BDDACLWrapper;
+import application.wan.cflobdd.verifier.common.PositionTuple;
 
-import jdd.bdd.BDD;
+// import jdd.bdd.BDD;
+import org.ants.cflobdd.CFLOBDD;
 
 /**
  * Computes Atomic Predicates using BDDs.
@@ -23,12 +24,12 @@ public class APKeeper {
 	boolean is_FW;
 
 	static BDDACLWrapper bddengine;
-	public HashSet<Integer> AP;
+	public HashSet<CFLOBDD> AP;
 
 	HashMap<String, Element> elements;
 
-	HashMap<Integer, HashSet<PositionTuple>> AP_EDGE_REF;
-	HashMap<String, Integer> PrefixBDDMap;
+	HashMap<CFLOBDD, HashSet<PositionTuple>> AP_EDGE_REF;
+	HashMap<String, CFLOBDD> PrefixBDDMap;
 
 	// predicateBDD -> count
 	HashMap<Integer, Integer> PredicateBDD;
@@ -37,8 +38,8 @@ public class APKeeper {
 
 	public HashSet<String> nat_names;
 
-	public HashMap<Integer, HashMap<String, HashSet<String>>> ap_ports;
-	HashMap<HashMap<String, HashSet<String>>, HashSet<Integer>> ports_aps;
+	public HashMap<CFLOBDD, HashMap<String, HashSet<String>>> ap_ports;
+	HashMap<HashMap<String, HashSet<String>>, HashSet<CFLOBDD>> ports_aps;
 	HashSet<HashMap<String, HashSet<String>>> ports_to_merge;
 
 	long success_merge_time = 0;
@@ -51,15 +52,15 @@ public class APKeeper {
 			UpdateReachability = true;
 		}
 		APKeeper.bddengine = bddengine;
-		AP = new HashSet<Integer>();
+		AP = new HashSet<CFLOBDD>();
 		elements = new HashMap<String, Element>();
-		AP_EDGE_REF = new HashMap<Integer, HashSet<PositionTuple>>();
-		PrefixBDDMap = new HashMap<String, Integer>();
+		AP_EDGE_REF = new HashMap<CFLOBDD, HashSet<PositionTuple>>();
+		PrefixBDDMap = new HashMap<String, CFLOBDD>();
 
 		nat_names = new HashSet<String>();
 
-		ap_ports = new HashMap<Integer, HashMap<String, HashSet<String>>>();
-		ports_aps = new HashMap<HashMap<String, HashSet<String>>, HashSet<Integer>>();
+		ap_ports = new HashMap<CFLOBDD, HashMap<String, HashSet<String>>>();
+		ports_aps = new HashMap<HashMap<String, HashSet<String>>, HashSet<CFLOBDD>>();
 
 		ports_to_merge = new HashSet<HashMap<String, HashSet<String>>>();
 
@@ -68,7 +69,7 @@ public class APKeeper {
 	}
 
 	public void Initialize() {
-		HashSet<Integer> aps = new HashSet<Integer>();
+		HashSet<CFLOBDD> aps = new HashSet<CFLOBDD>();
 		HashMap<String, HashSet<String>> ports = new HashMap<String, HashSet<String>>();
 
 		for (Element e : elements.values()) {
@@ -82,9 +83,9 @@ public class APKeeper {
 			}
 			ports.put(name, port);
 		}
-		AP.add(BDDACLWrapper.BDDTrue);
-		ap_ports.put(BDDACLWrapper.BDDTrue, ports);
-		aps.add(BDDACLWrapper.BDDTrue);
+		AP.add(BDDACLWrapper.bddTrue.clone());
+		ap_ports.put(BDDACLWrapper.bddTrue.clone(), ports);
+		aps.add(BDDACLWrapper.bddTrue.clone());
 		ports_aps.put(ports, aps);
 	}
 
@@ -92,12 +93,11 @@ public class APKeeper {
 		elements.put(dname, e);
 	}
 
-	public int GetPrefixBDD(long destip, int prefixlen) {
+	public CFLOBDD GetPrefixBDD(long destip, int prefixlen) {
 		String prefix = destip + " " + prefixlen;
-		int prefixbdd = BDDACLWrapper.BDDFalse;
+		CFLOBDD prefixbdd = BDDACLWrapper.bddFalse.clone();
 		if (PrefixBDDMap.containsKey(prefix)) {
-			prefixbdd = PrefixBDDMap.get(prefix);
-			bddengine.getBDD().ref(prefixbdd);
+			prefixbdd = PrefixBDDMap.get(prefix).clone();
 		} else {
 			prefixbdd = bddengine.encodeDstIPPrefix(destip, prefixlen);
 			PrefixBDDMap.put(prefix, prefixbdd);
@@ -112,15 +112,15 @@ public class APKeeper {
 		}
 	}
 
-	public void UpdateSplitAP(int origin, int parta, int partb) {
+	public void UpdateSplitAP(CFLOBDD origin, CFLOBDD parta, CFLOBDD partb) {
 		if (!AP.contains(origin)) {
 			System.out.println("Error: origin AP " + origin + " not found");
 			System.exit(1);
 		}
 
 		AP.remove(origin);
-		AP.add(parta);
-		AP.add(partb);
+		AP.add(parta.clone());
+		AP.add(partb.clone());
 
 		if (ap_ports.containsKey(origin)) {
 			HashMap<String, HashSet<String>> ports_a = ap_ports.get(origin);
@@ -144,22 +144,20 @@ public class APKeeper {
 
 			if (MergeAP) {
 				ports_aps.get(ports_a).remove(origin);
-				ports_aps.get(ports_a).add(parta);
-				ports_aps.get(ports_a).add(partb);
+				ports_aps.get(ports_a).add(parta.clone());
+				ports_aps.get(ports_a).add(partb.clone());
 				mergeable_aps++;
 			}
 		}
 
-		bddengine.getBDD().ref(parta);
-		bddengine.getBDD().ref(partb);
-		bddengine.getBDD().deref(origin);
+		origin.deref();
 	}
 
-	public void UpdateTransferAP(PositionTuple pt1, PositionTuple pt2, int ap) {
+	public void UpdateTransferAP(PositionTuple pt1, PositionTuple pt2, CFLOBDD ap) {
 		if (!ap_ports.containsKey(ap)) {
 			System.out.println(AP);
 			System.out.println(ap_ports);
-			System.err.println("Error: AP edge reference not found " + ap);
+			System.err.println("Error: AP edge reference not found {UpdateTransferAP(PositionTuple pt1, PositionTuple pt2, CFLOBDD ap)}" + ap);
 		}
 
 		HashMap<String, HashSet<String>> ports = ap_ports.get(ap);
@@ -173,7 +171,7 @@ public class APKeeper {
 			e_ports.add(pt2.getPortName());
 			ports.put(pt2.getDeviceName(), e_ports);
 		} else {
-			HashSet<Integer> aps = ports_aps.get(ports);
+			HashSet<CFLOBDD> aps = ports_aps.get(ports);
 			aps.remove(ap);
 
 			// the ap set becomes empty, then remove the ports entry
@@ -206,7 +204,7 @@ public class APKeeper {
 			ap_ports.put(ap, ports);
 
 			if (!ports_aps.containsKey(ports)) {
-				ports_aps.put(ports, new HashSet<Integer>());
+				ports_aps.put(ports, new HashSet<CFLOBDD>());
 			}
 			aps = ports_aps.get(ports);
 			if (!aps.isEmpty()) {
@@ -219,12 +217,12 @@ public class APKeeper {
 		}
 	}
 
-	public void UpdateTransferAPBatch(int ap, HashMap<String, HashSet<String>> remove_pts,
+	public void UpdateTransferAPBatch(CFLOBDD ap, HashMap<String, HashSet<String>> remove_pts,
 			HashMap<String, HashSet<String>> add_pts) {
 		if (!ap_ports.containsKey(ap)) {
 			System.out.println(AP);
 			System.out.println(ap_ports);
-			System.err.println("Error: AP edge reference not found " + ap);
+			System.err.println("Error: AP edge reference not found {UpdateTransferAPBatch(CFLOBDD ap, HashMap<String, HashSet<String>> remove_pts, HashMap<String, HashSet<String>> add_pts)}" + ap);
 		}
 
 		HashMap<String, HashSet<String>> ports = ap_ports.get(ap);
@@ -251,7 +249,7 @@ public class APKeeper {
 				ports.put(device, e_ports);
 			}
 		} else {
-			HashSet<Integer> aps = ports_aps.get(ports);
+			HashSet<CFLOBDD> aps = ports_aps.get(ports);
 			aps.remove(ap);
 
 			// the ap set becomes empty, then remove the ports entry
@@ -297,7 +295,7 @@ public class APKeeper {
 			ap_ports.put(ap, ports);
 
 			if (!ports_aps.containsKey(ports)) {
-				ports_aps.put(ports, new HashSet<Integer>());
+				ports_aps.put(ports, new HashSet<CFLOBDD>());
 			}
 			aps = ports_aps.get(ports);
 			if (!aps.isEmpty()) {
@@ -310,11 +308,11 @@ public class APKeeper {
 		}
 	}
 
-	public void UpdateCopyAP(PositionTuple pt1, PositionTuple pt2, int ap) {
+	public void UpdateCopyAP(PositionTuple pt1, PositionTuple pt2, CFLOBDD ap) {
 		if (!ap_ports.containsKey(ap)) {
 			System.out.println(AP);
 			System.out.println(ap_ports);
-			System.err.println("Error: AP edge reference not found " + ap);
+			System.err.println("Error: AP edge reference not found {UpdateCopyAP(PositionTuple pt1, PositionTuple pt2, CFLOBDD ap)}" + ap);
 		}
 
 		HashMap<String, HashSet<String>> ports = ap_ports.get(ap);
@@ -327,7 +325,7 @@ public class APKeeper {
 			e_ports.add(pt2.getPortName());
 			ports.put(pt2.getDeviceName(), e_ports);
 		} else {
-			HashSet<Integer> aps = ports_aps.get(ports);
+			HashSet<CFLOBDD> aps = ports_aps.get(ports);
 			aps.remove(ap);
 
 			// the ap set becomes empty, then remove the ports entry
@@ -359,7 +357,7 @@ public class APKeeper {
 			ap_ports.put(ap, ports);
 
 			if (!ports_aps.containsKey(ports)) {
-				ports_aps.put(ports, new HashSet<Integer>());
+				ports_aps.put(ports, new HashSet<CFLOBDD>());
 			}
 			aps = ports_aps.get(ports);
 			if (!aps.isEmpty()) {
@@ -372,15 +370,15 @@ public class APKeeper {
 		}
 	}
 
-	public void TryMergeAPBatch(HashMap<String, HashSet<Integer>> moved_batch_aps) {
+	public void TryMergeAPBatch(HashMap<String, HashSet<CFLOBDD>> moved_batch_aps) {
 		if (!MergeAP)
 			return;
 		if (ports_to_merge.isEmpty())
 			return;
 
 		for (HashMap<String, HashSet<String>> ports : new ArrayList<>(ports_to_merge)) {
-			HashSet<Integer> aps = ports_aps.get(ports);
-			int merged_ap = bddengine.OrInBatch(UtilityTools.HashSetToArray(aps));
+			HashSet<CFLOBDD> aps = ports_aps.get(ports);
+			CFLOBDD merged_ap = bddengine.OrInBatch(UtilityTools.HashSetToArray(aps));
 			mergeable_aps = mergeable_aps - aps.size() + 1;
 
 			for (String key : moved_batch_aps.keySet()) {
@@ -398,7 +396,7 @@ public class APKeeper {
 			return;
 
 		for (HashMap<String, HashSet<String>> ports : new ArrayList<>(ports_to_merge)) {
-			HashSet<Integer> aps = ports_aps.get(ports);
+			HashSet<CFLOBDD> aps = ports_aps.get(ports);
 			if (aps == null) {
 				System.out.println(ports);
 				for (HashMap<String, HashSet<String>> port : ports_aps.keySet()) {
@@ -409,7 +407,7 @@ public class APKeeper {
 			if (!CheckRWMergable(aps)) {
 				continue;
 			}
-			int merged_ap = bddengine.OrInBatch(aps);
+			CFLOBDD merged_ap = bddengine.OrInBatch(aps);
 			mergeable_aps = mergeable_aps - aps.size() + 1;
 			UpdateMergeAPBatch(merged_ap, aps);
 			ports_to_merge.remove(ports);
@@ -457,7 +455,7 @@ public class APKeeper {
 	// }
 	// }
 
-	public void UpdateMergeAPBatch(int merged_ap, HashSet<Integer> aps) {
+	public void UpdateMergeAPBatch(CFLOBDD merged_ap, HashSet<CFLOBDD> aps) {
 		if (!AP.containsAll(aps)) {
 			System.out.println(AP);
 			System.err.println("Error: origin APs " + aps + " not found");
@@ -486,7 +484,7 @@ public class APKeeper {
 			if (e_ports == null) {
 				if (elements.get(elementname) instanceof ACLElement) {
 					ACLElement acle = (ACLElement) elements.get(elementname);
-					e_ports = acle.getAPPorts((int) aps.toArray()[0]);
+					e_ports = acle.getAPPorts((CFLOBDD) aps.toArray()[0]);
 				} else {
 					e_ports = new HashSet<String>();
 					e_ports.add("default");
@@ -499,8 +497,8 @@ public class APKeeper {
 			}
 		}
 		ap_ports.put(merged_ap, ports);
-		for (int ap : aps) {
-			bddengine.getBDD().deref(ap);
+		for (CFLOBDD ap : aps) {
+			ap.deref();
 			ap_ports.remove(ap);
 		}
 
@@ -535,15 +533,14 @@ public class APKeeper {
 		return AP.size();
 	}
 
-	public HashSet<String> getAPPrefixes(HashSet<Integer> aps) {
+	public HashSet<String> getAPPrefixes(HashSet<CFLOBDD> aps) {
 		HashSet<String> ip_prefixs = new HashSet<String>();
-		int[] header = new int[bddengine.total_bits];
 		int[] dstip = new int[32];
 
-		for (int ap_origin : aps) {
-			int ap = ap_origin;
-			while (ap != BDDACLWrapper.BDDFalse) {
-				bddengine.getBDD().oneSat(ap, header);
+		for (CFLOBDD ap_origin : aps) {
+			CFLOBDD ap = ap_origin.clone();
+			while (!ap.equals(BDDACLWrapper.bddFalse)) {
+				int[] header = ap.oneSat();
 				int offset = 32;
 				int prefix_len = 32;
 				for (int i = 0; i < 32; i++) {
@@ -557,7 +554,7 @@ public class APKeeper {
 				String ip_prefix = UtilityTools.IpBinToString(dstip);
 				long ip_prefix_long = UtilityTools.IPStringToLong(ip_prefix);
 				ip_prefixs.add(ip_prefix + "/" + prefix_len);
-				int prefix_bdd = bddengine.encodeDstIPPrefix(ip_prefix_long, prefix_len);
+				CFLOBDD prefix_bdd = bddengine.encodeDstIPPrefix(ip_prefix_long, prefix_len);
 				ap = bddengine.diff(ap, prefix_bdd);
 			}
 		}
@@ -566,25 +563,25 @@ public class APKeeper {
 
 	// new added
 	public void AddAllTrueAP(PositionTuple pt) {
-		if (AP.add(BDDACLWrapper.BDDTrue)) {
-			AP_EDGE_REF.put(BDDACLWrapper.BDDTrue, new HashSet<PositionTuple>());
+		if (AP.add(BDDACLWrapper.bddTrue.clone())) {
+			AP_EDGE_REF.put(BDDACLWrapper.bddTrue.clone(), new HashSet<PositionTuple>());
 		}
-		AP_EDGE_REF.get(BDDACLWrapper.BDDTrue).add(pt);
+		AP_EDGE_REF.get(BDDACLWrapper.bddTrue).add(pt);
 	}
 
-	public int TryMergeAP(int ap) {
+	public CFLOBDD TryMergeAP(CFLOBDD ap) {
 
 		if (!MergeAP)
 			return ap;
 		HashMap<String, HashSet<String>> ports = ap_ports.get(ap);
-		HashSet<Integer> aps = ports_aps.get(ports);
+		HashSet<CFLOBDD> aps = ports_aps.get(ports);
 		if (aps.size() > 1) {
-			for (int one_ap : aps) {
-				if (one_ap == ap)
+			for (CFLOBDD one_ap : aps) {
+				if (one_ap.equals(ap))
 					continue;
 				if (!CheckRWMergable(one_ap, ap))
 					continue;
-				int merged_ap = bddengine.getBDD().ref(bddengine.getBDD().or(ap, one_ap));
+				CFLOBDD merged_ap = CFLOBDD.or(ap, one_ap);
 				UpdateMergeAP(one_ap, ap, merged_ap);
 				return merged_ap;
 			}
@@ -592,7 +589,7 @@ public class APKeeper {
 		return ap;
 	}
 
-	public boolean CheckRWMergable(int ap1, int ap2) {
+	public boolean CheckRWMergable(CFLOBDD ap1, CFLOBDD ap2) {
 		if (nat_names.isEmpty())
 			return true;
 		for (String nat_name : nat_names) {
@@ -603,7 +600,7 @@ public class APKeeper {
 		return true;
 	}
 
-	public boolean CheckRWMergable(HashSet<Integer> aps) {
+	public boolean CheckRWMergable(HashSet<CFLOBDD> aps) {
 		if (nat_names.isEmpty())
 			return true;
 		for (String nat_name : nat_names) {
@@ -614,7 +611,7 @@ public class APKeeper {
 		return true;
 	}
 
-	public void UpdateMergeAP(int ap1, int ap2, int merged_ap) {
+	public void UpdateMergeAP(CFLOBDD ap1, CFLOBDD ap2, CFLOBDD merged_ap) {
 		if (!AP.contains(ap1) || !AP.contains(ap2)) {
 			System.out.println(AP);
 			System.err.println("Error: origin AP " + ap1 + " or " + ap2 + " not found");
@@ -647,56 +644,53 @@ public class APKeeper {
 		ap_ports.remove(ap1);
 		ap_ports.remove(ap2);
 
-		HashSet<Integer> aps = ports_aps.get(ports);
+		HashSet<CFLOBDD> aps = ports_aps.get(ports);
 		aps.remove(ap1);
 		aps.remove(ap2);
 		aps.add(merged_ap);
 
-		bddengine.getBDD().deref(ap1);
-		bddengine.getBDD().deref(ap2);
+		ap1.deref();
+		ap2.deref();
 	}
 
-	public boolean HasAP(int ap) {
+	public boolean HasAP(CFLOBDD ap) {
 		return AP.contains(ap);
 	}
 
-	public void AddPredicate(int pred) {
-		BDD thebdd = bddengine.getBDD();
+	public void AddPredicate(CFLOBDD pred) {
+		CFLOBDD predneg = CFLOBDD.not(pred);
 
-		int predneg = thebdd.not(pred);
-		thebdd.ref(predneg);
+		HashSet<CFLOBDD> oldList = new HashSet<CFLOBDD>(AP);
 
-		HashSet<Integer> oldList = new HashSet<Integer>(AP);
-
-		for (int oldap : oldList) {
+		for (CFLOBDD oldap : oldList) {
 			// System.out.print("pred:");
 			// bddengine.getBDD().printNode(pred);
 			// System.out.print("oldap:");
 			// bddengine.getBDD().printNode(oldap);
-			int parta = thebdd.ref(thebdd.and(pred, oldap));
+			CFLOBDD parta = CFLOBDD.and(pred, oldap);
 			// System.out.print("parta:");
 			// bddengine.getBDD().printNode(parta);
-			if (parta != BDDACLWrapper.BDDFalse) {
-				int partb = thebdd.ref(thebdd.and(predneg, oldap));
-				if (partb != BDDACLWrapper.BDDFalse) {
+			if (!parta.equals(BDDACLWrapper.bddFalse)) {
+				CFLOBDD partb = CFLOBDD.and(predneg, oldap);
+				if (!partb.equals(BDDACLWrapper.bddFalse)) {
 					UpdateSplitAP(oldap, parta, partb);
 				}
 			}
 		}
 	}
 
-	public HashSet<Integer> getAPExp(int PredicateBDD) {
-		HashSet<Integer> apexp = new HashSet<Integer>();
+	public HashSet<CFLOBDD> getAPExp(CFLOBDD PredicateBDD) {
+		HashSet<CFLOBDD> apexp = new HashSet<CFLOBDD>();
 		// get the expression
-		if (PredicateBDD == BDDACLWrapper.BDDFalse) {
+		if (PredicateBDD.equals(BDDACLWrapper.bddFalse)) {
 			return apexp;
-		} else if (PredicateBDD == BDDACLWrapper.BDDTrue) {
-			return new HashSet<Integer>(AP);
+		} else if (PredicateBDD.equals(BDDACLWrapper.bddTrue)) {
+			return new HashSet<CFLOBDD>(AP);
 		}
 
-		for (int oneap : AP) {
-			if (bddengine.getBDD().and(oneap, PredicateBDD) != BDDACLWrapper.BDDFalse) {
-				apexp.add(bddengine.getBDD().ref(oneap));
+		for (CFLOBDD oneap : AP) {
+			if (!CFLOBDD.and(oneap, PredicateBDD).equals(BDDACLWrapper.bddFalse)) {
+				apexp.add(oneap.clone());
 			}
 		}
 		return apexp;

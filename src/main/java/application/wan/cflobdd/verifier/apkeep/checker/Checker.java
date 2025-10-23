@@ -1,4 +1,4 @@
-package application.wan.bdd.verifier.apkeep.checker;
+package application.wan.cflobdd.verifier.apkeep.checker;
 
 import java.io.FileWriter;
 import java.io.IOException;
@@ -7,35 +7,34 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Stack;
 
-import org.ants.jndd.diagram.AtomizedNDD;
-import org.ants.jndd.diagram.NDD;
+import org.ants.cflobdd.CFLOBDD;
 
-import application.wan.bdd.exp.EvalDataplaneVerifier;
-import application.wan.bdd.verifier.apkeep.core.Network;
+import application.wan.cflobdd.verifier.common.BDDACLWrapper;
+import application.wan.cflobdd.exp.EvalDataplaneVerifier;
+import application.wan.cflobdd.verifier.apkeep.core.Network;
 
-import application.wan.bdd.verifier.apkeep.element.ACLElement;
-import application.wan.bdd.verifier.apkeep.element.ForwardElement;
-import application.wan.bdd.verifier.common.PositionTuple;
-import jdd.bdd.BDDIO;
+import application.wan.cflobdd.verifier.apkeep.element.ACLElement;
+import application.wan.cflobdd.verifier.apkeep.element.ForwardElement;
+import application.wan.cflobdd.verifier.common.PositionTuple;
 
 public class Checker {
     Network net;
     Stack<TranverseNode> queue;
     public HashSet<String> ans;
-    HashMap<PositionTuple, HashMap<PositionTuple, Integer>> reach;
+    HashMap<PositionTuple, HashMap<PositionTuple, CFLOBDD>> reach;
 
     public Checker(Network net) {
         this.net = net;
         queue = new Stack<TranverseNode>();
         ans = new HashSet<>();
-        reach = new HashMap<PositionTuple, HashMap<PositionTuple, Integer>>();
+        reach = new HashMap<PositionTuple, HashMap<PositionTuple, CFLOBDD>>();
         for (String device : net.edge_ports.keySet()) {
             for (String port : net.edge_ports.get(device)) {
-                HashMap<PositionTuple, Integer> subMap = new HashMap<PositionTuple, Integer>();
-                subMap.put(new PositionTuple(device, port), net.bdd_engine.BDDTrue);
+                HashMap<PositionTuple, CFLOBDD> subMap = new HashMap<PositionTuple, CFLOBDD>();
+                subMap.put(new PositionTuple(device, port), BDDACLWrapper.bddTrue.clone());
                 reach.put(new PositionTuple(device, port), subMap);
-                HashSet<Integer> all_fw = new HashSet<Integer>(net.apk.AP);
-                HashSet<Integer> all_acl = new HashSet<Integer>(net.ACL_apk.AP);
+                HashSet<CFLOBDD> all_fw = new HashSet<CFLOBDD>(net.apk.AP);
+                HashSet<CFLOBDD> all_acl = new HashSet<CFLOBDD>(net.ACL_apk.AP);
                 queue.add(new TranverseNode(new PositionTuple(device, port), all_fw, all_acl));
             }
         }
@@ -52,15 +51,15 @@ public class Checker {
                     if (out_port.equalsIgnoreCase("default") || out_port.equalsIgnoreCase(curr_node.curr.getPortName()))
                         continue;
 
-                    HashSet<Integer> next_fw_aps = new HashSet<Integer>(curr_node.fw_aps);
+                    HashSet<CFLOBDD> next_fw_aps = new HashSet<CFLOBDD>(curr_node.fw_aps);
                     next_fw_aps.retainAll(curr_device.port_aps_raw.get(out_port));
 
                     if (next_fw_aps.size() == 0)
                         continue;
                     if (net.edge_ports.containsKey(curr_node.curr.getDeviceName())
                             && net.edge_ports.get(curr_node.curr.getDeviceName()).contains(out_port)) {
-                        int reachPackets = mergeSet(next_fw_aps, curr_node.acl_aps);
-                        if (reachPackets != 0) {
+                        CFLOBDD reachPackets = mergeSet(next_fw_aps, curr_node.acl_aps);
+                        if (!reachPackets.equals(BDDACLWrapper.bddFalse)) {
                             if (!ans.contains(
                                     curr_node.source.getDeviceName() + "->" + curr_node.curr.getDeviceName())) {
                                 ans.add(curr_node.source.getDeviceName() + "->" + curr_node.curr.getDeviceName());
@@ -68,31 +67,30 @@ public class Checker {
                         }
                         if (EvalDataplaneVerifier.CHECK_CORRECTNESS) {
                             if (!reach.containsKey(curr_node.source)) {
-                                reach.put(curr_node.source, new HashMap<PositionTuple, Integer>());
+                                reach.put(curr_node.source, new HashMap<PositionTuple, CFLOBDD>());
                             }
-                            int origin;
+                            CFLOBDD origin;
                             if (reach.get(curr_node.source)
                                     .containsKey(new PositionTuple(curr_node.curr.getDeviceName(), out_port))) {
                                 origin = reach.get(curr_node.source)
                                         .get(new PositionTuple(curr_node.curr.getDeviceName(), out_port));
                             } else {
-                                origin = net.bdd_engine.BDDFalse;
+                                origin = BDDACLWrapper.bddFalse.clone();
                             }
-                            int reach_bdd = net.bdd_engine.getBDD()
-                                    .ref(net.bdd_engine.getBDD().or(origin, reachPackets));
-                            net.bdd_engine.getBDD().deref(origin);
-                            if (reach_bdd != net.bdd_engine.BDDFalse) {
+                            CFLOBDD reach_bdd = CFLOBDD.or(origin, reachPackets);
+                            origin.deref();
+                            if (!reach_bdd.equals(BDDACLWrapper.bddFalse)) {
                                 reach.get(curr_node.source).put(
                                         new PositionTuple(curr_node.curr.getDeviceName(), out_port),
                                         reach_bdd);
                             }
                         }
-                        net.bdd_engine.getBDD().deref(reachPackets);
+                        reachPackets.deref();
                         continue;
                     }
                     for (PositionTuple next_pt : net.topology.get(new PositionTuple(curr_device.name, out_port))) {
                         if (curr_node.visited.contains(next_pt.getDeviceName())) {
-                            if (mergeSet(next_fw_aps, curr_node.acl_aps) != net.bdd_engine.BDDFalse) {
+                            if (!mergeSet(next_fw_aps, curr_node.acl_aps).equals(BDDACLWrapper.bddFalse)) {
                             }
                             continue;
                         }
@@ -107,15 +105,15 @@ public class Checker {
                     if (out_port.equalsIgnoreCase("deny") || out_port.equalsIgnoreCase(curr_node.curr.getPortName()))
                         continue;
 
-                    HashSet<Integer> next_acl_aps = new HashSet<Integer>(curr_node.acl_aps);
+                    HashSet<CFLOBDD> next_acl_aps = new HashSet<CFLOBDD>(curr_node.acl_aps);
                     next_acl_aps.retainAll(curr_device.port_aps_raw.get(out_port));
 
                     if (next_acl_aps.size() == 0)
                         continue;
                     if (net.edge_ports.containsKey(curr_node.curr.getDeviceName())
                             && net.edge_ports.get(curr_node.curr.getDeviceName()).contains(out_port)) {
-                        int reachPackets = mergeSet(curr_node.fw_aps, next_acl_aps);
-                        if (reachPackets != 0) {
+                        CFLOBDD reachPackets = mergeSet(curr_node.fw_aps, next_acl_aps);
+                        if (!reachPackets.equals(BDDACLWrapper.bddFalse)) {
                             if (!ans.contains(
                                     curr_node.source.getDeviceName() + "->" + curr_node.curr.getDeviceName())) {
                                 ans.add(curr_node.source.getDeviceName() + "->" + curr_node.curr.getDeviceName());
@@ -123,31 +121,30 @@ public class Checker {
                         }
                         if (EvalDataplaneVerifier.CHECK_CORRECTNESS) {
                             if (!reach.containsKey(curr_node.source)) {
-                                reach.put(curr_node.source, new HashMap<PositionTuple, Integer>());
+                                reach.put(curr_node.source, new HashMap<PositionTuple, CFLOBDD>());
                             }
-                            int origin;
+                            CFLOBDD origin;
                             if (reach.get(curr_node.source)
                                     .containsKey(new PositionTuple(curr_node.curr.getDeviceName(), out_port))) {
                                 origin = reach.get(curr_node.source)
                                         .get(new PositionTuple(curr_node.curr.getDeviceName(), out_port));
                             } else {
-                                origin = net.bdd_engine.BDDFalse;
+                                origin = BDDACLWrapper.bddFalse.clone();
                             }
-                            int reach_bdd = net.bdd_engine.getBDD()
-                                    .ref(net.bdd_engine.getBDD().or(origin, reachPackets));
-                            net.bdd_engine.getBDD().deref(origin);
-                            if (reach_bdd != net.bdd_engine.BDDFalse) {
+                            CFLOBDD reach_bdd = CFLOBDD.or(origin, reachPackets);
+                            origin.deref();
+                            if (!reach_bdd.equals(BDDACLWrapper.bddFalse)) {
                                 reach.get(curr_node.source).put(
                                         new PositionTuple(curr_node.curr.getDeviceName(), out_port),
                                         reach_bdd);
                             }
                         }
-                        net.bdd_engine.getBDD().deref(reachPackets);
+                        reachPackets.deref();
                         continue;
                     }
                     for (PositionTuple next_pt : net.topology.get(new PositionTuple(curr_device.name, out_port))) {
                         if (curr_node.visited.contains(next_pt.getDeviceName())) {
-                            if (mergeSet(curr_node.fw_aps, next_acl_aps) != net.bdd_engine.BDDFalse) {
+                            if (!mergeSet(curr_node.fw_aps, next_acl_aps).equals(BDDACLWrapper.bddFalse)) {
                             }
                             continue;
                         }
@@ -162,12 +159,12 @@ public class Checker {
         }
     }
 
-    public int updateReach(int origin, HashSet<Integer> fw_aps, HashSet<Integer> acl_aps) {
-        int sum = mergeSet(fw_aps, acl_aps);
+    public CFLOBDD updateReach(CFLOBDD origin, HashSet<CFLOBDD> fw_aps, HashSet<CFLOBDD> acl_aps) {
+        CFLOBDD sum = mergeSet(fw_aps, acl_aps);
 
-        int temp = net.bdd_engine.getBDD().ref(net.bdd_engine.getBDD().or(sum, origin));
-        net.bdd_engine.getBDD().deref(sum);
-        net.bdd_engine.getBDD().deref(origin);
+        CFLOBDD temp = CFLOBDD.or(sum, origin);
+        sum.deref();
+        origin.deref();
 
         sum = temp;
         return sum;
@@ -176,24 +173,24 @@ public class Checker {
     // APKeep maintains 2 sets of atoms for forwarding and ACL rules, respectively.
     // Therefore, when the verifier find a loop or a reachable pair, it has to merge
     // those 2 set of atoms to avoid false positive.
-    public int mergeSet(HashSet<Integer> fw_aps, HashSet<Integer> acl_aps) {
-        int sum_fw = net.bdd_engine.BDDFalse;
-        for (int ap : fw_aps) {
-            int temp = net.bdd_engine.getBDD().ref(net.bdd_engine.getBDD().or(sum_fw, ap));
-            net.bdd_engine.getBDD().deref(sum_fw);
+    public CFLOBDD mergeSet(HashSet<CFLOBDD> fw_aps, HashSet<CFLOBDD> acl_aps) {
+        CFLOBDD sum_fw = BDDACLWrapper.bddFalse.clone();
+        for (CFLOBDD ap : fw_aps) {
+            CFLOBDD temp = CFLOBDD.or(sum_fw, ap);
+            sum_fw.deref();
             sum_fw = temp;
         }
 
-        int sum_acl = net.bdd_engine.BDDFalse;
-        for (int ap : acl_aps) {
-            int temp = net.bdd_engine.getBDD().ref(net.bdd_engine.getBDD().or(sum_acl, ap));
-            net.bdd_engine.getBDD().deref(sum_acl);
+        CFLOBDD sum_acl = BDDACLWrapper.bddFalse.clone();
+        for (CFLOBDD ap : acl_aps) {
+            CFLOBDD temp = CFLOBDD.and(sum_acl, ap);
+            sum_acl.deref();
             sum_acl = temp;
         }
 
-        int sum = net.bdd_engine.getBDD().ref(net.bdd_engine.getBDD().and(sum_fw, sum_acl));
-        net.bdd_engine.getBDD().deref(sum_fw);
-        net.bdd_engine.getBDD().deref(sum_acl);
+        CFLOBDD sum = CFLOBDD.and(sum_fw, sum_acl);
+        sum_fw.deref();
+        sum_acl.deref();
 
         return sum;
     }
@@ -208,7 +205,7 @@ public class Checker {
             for (PositionTuple dstNode : reach.get(srcNode).keySet()) {
                 String dst = dstNode.getDeviceName();
                 pw.println(src + " " + dst + " "
-                        + net.bdd_engine.getBDD().satCount(reach.get(srcNode).get(dstNode)));
+                        + reach.get(srcNode).get(dstNode).satCount());
             }
         }
         pw.flush();
@@ -220,7 +217,7 @@ public class Checker {
         for (PositionTuple source : reach.keySet()) {
             for (PositionTuple dest : reach.get(source).keySet()) {
                 pw.println(source + " " + dest + " "
-                        + net.bdd_engine.getBDD().satCount(reach.get(source).get(dest)) / 4722366482869645213696.0);
+                        + reach.get(source).get(dest).satCount() / 4722366482869645213696.0);
                 pw.flush();
             }
         }
@@ -231,21 +228,12 @@ public class Checker {
         PrintWriter pw = new PrintWriter(fw);
         for (PositionTuple source : reach.keySet()) {
             for (PositionTuple dest : reach.get(source).keySet()) {
-                pw.println(source + " " + dest + " " + net.bdd_engine.getBDD().satCount(reach.get(source).get(dest)));
+                pw.println(source + " " + dest + " " + reach.get(source).get(dest).satCount());
                 pw.flush();
             }
         }
     }
 
-    public void OutputReachBDD() throws IOException {
-        for (PositionTuple src : reach.keySet()) {
-            for (PositionTuple dst : reach.get(src).keySet()) {
-                BDDIO.save(net.bdd_engine.getBDD(), reach.get(src).get(dst),
-                        "/home/zcli/lzc/Field-Decision-Network/apkatra-main/output/single/" + net.name
-                                + "/correctness/APKeep/" + src.getDeviceName() + "_" + dst.getDeviceName());
-            }
-        }
-    }
 
     public void printReachSize() {
         int sum = 0;

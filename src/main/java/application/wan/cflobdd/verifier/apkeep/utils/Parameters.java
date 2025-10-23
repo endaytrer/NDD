@@ -1,8 +1,8 @@
-package application.wan.bdd.verifier.apkeep.utils;
+package application.wan.cflobdd.verifier.apkeep.utils;
 
 import java.util.HashSet;
 
-import application.wan.bdd.verifier.apkeep.checker.Property;
+import application.wan.cflobdd.verifier.apkeep.checker.Property;
 
 public class Parameters {
 

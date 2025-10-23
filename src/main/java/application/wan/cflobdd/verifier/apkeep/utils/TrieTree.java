@@ -1,9 +1,9 @@
-package application.wan.bdd.verifier.apkeep.utils;
+package application.wan.cflobdd.verifier.apkeep.utils;
 
 import java.util.ArrayList;
 
-import application.wan.bdd.verifier.common.BDDACLWrapper;
-import application.wan.bdd.verifier.common.ForwardingRule;
+import application.wan.cflobdd.verifier.common.BDDACLWrapper;
+import application.wan.cflobdd.verifier.common.ForwardingRule;
 
 public class TrieTree {
 
@@ -13,7 +13,7 @@ public class TrieTree {
 		root = new TrieTreeNode(0, -1);
 		root.children[2] = new TrieTreeNode(1, 2);
 		root.children[2].parent = root;
-		root.children[2].AddPrefixItem(new PrefixItem(-1, "default", BDDACLWrapper.BDDTrue, BDDACLWrapper.BDDTrue));
+		root.children[2].AddPrefixItem(new PrefixItem(-1, "default", BDDACLWrapper.bddTrue.clone(), BDDACLWrapper.bddTrue.clone()));
 	}
 
 	public int[] PrefixLongToBin(long prefix, int prefixlen) {

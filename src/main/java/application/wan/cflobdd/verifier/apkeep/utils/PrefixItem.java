@@ -1,29 +1,31 @@
-package application.wan.bdd.verifier.apkeep.utils;
+package application.wan.cflobdd.verifier.apkeep.utils;
 
-import application.wan.bdd.verifier.common.BDDACLWrapper;
+import org.ants.cflobdd.CFLOBDD;
+
+import application.wan.cflobdd.verifier.common.BDDACLWrapper;
 
 public class PrefixItem {
 
-	public int rule_bdd;
-	public int matches;
+	public CFLOBDD rule_bdd;
+	public CFLOBDD matches;
 	public int priority;
 	public String outinterface;
 
 	public PrefixItem(int p, String iname) {
 		priority = p;
 		outinterface = iname;
-		rule_bdd = BDDACLWrapper.BDDFalse;
-		matches = BDDACLWrapper.BDDFalse;
+		rule_bdd = BDDACLWrapper.bddFalse.clone();
+		matches = BDDACLWrapper.bddFalse.clone();
 	}
 
-	public PrefixItem(int p, String iname, int bdd1) {
+	public PrefixItem(int p, String iname, CFLOBDD bdd1) {
 		priority = p;
 		outinterface = iname;
 		rule_bdd = bdd1;
-		matches = BDDACLWrapper.BDDFalse;
+		matches = BDDACLWrapper.bddFalse.clone();
 	}
 
-	public PrefixItem(int p, String iname, int bdd1, int bdd2) {
+	public PrefixItem(int p, String iname, CFLOBDD bdd1, CFLOBDD bdd2) {
 		priority = p;
 		outinterface = iname;
 		rule_bdd = bdd1;

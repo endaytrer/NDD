@@ -40,14 +40,16 @@
  * THE SOFTWARE.
  */
 
-package application.wan.bdd.verifier.common;
+package application.wan.cflobdd.verifier.common;
+
+import org.ants.cflobdd.CFLOBDD;
 
 public class ForwardingRule implements Comparable<ForwardingRule> {
 	long destip;
 	int prefixlen;
 	String outinterface;
 	int priority;
-	int bddrep;
+	CFLOBDD bddrep;
 	boolean visible;
 
 	public ForwardingRule(long destip, int prefixlen, String outinterface) {
@@ -98,11 +100,11 @@ public class ForwardingRule implements Comparable<ForwardingRule> {
 		return priority;
 	}
 
-	public void setBDDRep(int bddentry) {
+	public void setBDDRep(CFLOBDD bddentry) {
 		bddrep = bddentry;
 	}
 
-	public int getBDDRep() {
+	public CFLOBDD getBDDRep() {
 		return bddrep;
 	}
 

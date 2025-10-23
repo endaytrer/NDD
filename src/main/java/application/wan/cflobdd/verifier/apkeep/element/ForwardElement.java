@@ -1,4 +1,4 @@
-package application.wan.bdd.verifier.apkeep.element;
+package application.wan.cflobdd.verifier.apkeep.element;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -6,16 +6,15 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedList;
 
-import application.wan.bdd.verifier.apkeep.core.BDDRuleItem;
-import application.wan.bdd.verifier.apkeep.core.ChangeTuple;
-import application.wan.bdd.verifier.apkeep.utils.PrefixItem;
-import application.wan.bdd.verifier.apkeep.utils.TrieTree;
-import application.wan.bdd.verifier.apkeep.utils.TrieTreeNode;
-import application.wan.bdd.verifier.common.BDDACLWrapper;
-import application.wan.bdd.verifier.common.ForwardingRule;
+import org.ants.cflobdd.CFLOBDD;
 
-import javafx.util.Pair;
-import jdd.bdd.BDD;
+import application.wan.cflobdd.verifier.apkeep.core.BDDRuleItem;
+import application.wan.cflobdd.verifier.apkeep.core.ChangeTuple;
+import application.wan.cflobdd.verifier.apkeep.utils.PrefixItem;
+import application.wan.cflobdd.verifier.apkeep.utils.TrieTree;
+import application.wan.cflobdd.verifier.apkeep.utils.TrieTreeNode;
+import application.wan.cflobdd.verifier.common.BDDACLWrapper;
+import application.wan.cflobdd.verifier.common.ForwardingRule;
 
 public class ForwardElement extends Element {
 
@@ -31,10 +30,10 @@ public class ForwardElement extends Element {
 	public void Initialize() {
 		String default_port = "default";
 		// apc.AddAllTrueAP(new PositionTuple(name,default_port));
-		HashSet<Integer> alltrue = new HashSet<Integer>();
+		HashSet<CFLOBDD> alltrue = new HashSet<CFLOBDD>();
 		// System.out.println(apc.AP);
 		if (apc.AP.isEmpty())
-			alltrue.add(BDDACLWrapper.BDDTrue);
+			alltrue.add(BDDACLWrapper.bddTrue.clone());
 		else
 			alltrue.addAll(apc.AP);
 		port_aps_raw.put(default_port, alltrue);
@@ -93,20 +92,20 @@ public class ForwardElement extends Element {
 			// * }
 			// * }
 			// */
-			int rule_bdd = apc.GetPrefixBDD(destip, prefixlen);
+			CFLOBDD rule_bdd = apc.GetPrefixBDD(destip, prefixlen);
 			ArrayList<PrefixItem> affected_rules = GetAffectedRules(node);
-			int residual = bdd.getBDD().ref(rule_bdd);
-			int residual2 = BDDACLWrapper.BDDFalse;
+			CFLOBDD residual = rule_bdd.clone();
+			CFLOBDD residual2 = BDDACLWrapper.bddFalse.clone();
 			boolean inserted = false;
 			int last_priority = 65535;
-			int last_sum = BDDACLWrapper.BDDFalse;
+			CFLOBDD last_sum = BDDACLWrapper.bddFalse.clone();
 			Iterator<PrefixItem> it = affected_rules.iterator();
 			while (it.hasNext()) {
 				PrefixItem item = it.next();
 				if (item.priority > priority) {
 					residual = bdd.diffto(residual, item.rule_bdd);
-					if (residual == BDDACLWrapper.BDDFalse) {
-						bdd.getBDD().deref(rule_bdd);
+					if (residual.equals(BDDACLWrapper.bddFalse)) {
+						rule_bdd.deref();
 						break;
 					}
 				}
@@ -118,37 +117,37 @@ public class ForwardElement extends Element {
 				 */
 				else {
 					if (!inserted) {
-						residual2 = bdd.getBDD().ref(residual);
+						residual2 = residual.clone();
 						inserted = true;
 						last_priority = item.priority;
 					}
 					if (last_priority != item.priority) {
 						residual2 = bdd.diffto(residual2, last_sum);
-						last_sum = BDDACLWrapper.BDDFalse;
+						last_sum = BDDACLWrapper.bddFalse.clone();
 						last_priority = item.priority;
 					}
-					if (residual2 == BDDACLWrapper.BDDFalse) {
+					if (residual2.equals(BDDACLWrapper.bddFalse)) {
 						break;
 					}
-					int delta = bdd.getBDD().ref(bdd.getBDD().and(item.matches, residual2));
-					if (delta == BDDACLWrapper.BDDFalse) {
+					CFLOBDD delta = CFLOBDD.and(item.matches, residual2);
+					if (delta.equals(BDDACLWrapper.bddFalse)) {
 						continue;
 					}
 					item.matches = bdd.diffto(item.matches, delta);
-					last_sum = bdd.getBDD().orTo(last_sum, delta);
-					bdd.getBDD().deref(delta);
+					last_sum.orWith(delta);
+					delta.deref();
 					HashSet<String> ports = new HashSet<String>();
 					ports.add(item.outinterface);
-					HashSet<Integer> delta_set = new HashSet<Integer>();
-					delta_set.add(bdd.getBDD().ref(delta));
+					HashSet<CFLOBDD> delta_set = new HashSet<CFLOBDD>();
+					delta_set.add(delta.clone());
 					ChangeTuple ct = new ChangeTuple(ports, to_ports, delta_set);
 					if (!ct.from_ports.equals(ct.to_ports))
 						change.add(ct);
 				}
 			}
-			if (last_sum != BDDACLWrapper.BDDFalse) {
+			if (!last_sum.equals(BDDACLWrapper.bddFalse)) {
 				residual2 = bdd.diffto(residual2, last_sum);
-				last_sum = BDDACLWrapper.BDDFalse;
+				last_sum = BDDACLWrapper.bddFalse.clone();
 			}
 			/*
 			 * if (residual2 != BDDACLWrapper.BDDFalse) {
@@ -157,55 +156,55 @@ public class ForwardElement extends Element {
 			 * }
 			 */
 
-			int hit_bdd = residual;
+			CFLOBDD hit_bdd = residual;
 			for (String port : to_ports) {
-				PrefixItem insert_item = new PrefixItem(priority, port, bdd.getBDD().ref(rule_bdd),
-						bdd.getBDD().ref(hit_bdd));
+				PrefixItem insert_item = new PrefixItem(priority, port, rule_bdd.clone(), hit_bdd.clone());
 				// check whether the forwarding port exists, if not create it,
 				// and initialize the AP set of the port to empty
 				if (!port_aps_raw.containsKey(port)) {
-					HashSet<Integer> aps_raw = new HashSet<Integer>();
+					HashSet<CFLOBDD> aps_raw = new HashSet<CFLOBDD>();
 					port_aps_raw.put(port, aps_raw);
 				}
 				// insert the rule
 				node.AddPrefixItem(insert_item);
 			}
-			bdd.getBDD().deref(rule_bdd);
-			bdd.getBDD().deref(hit_bdd);
+			rule_bdd.deref();
+			hit_bdd.deref();
 		} else {
 			// System.out.println(name+" "+destip+" "+prefixlen);
 			// we have pre-rules, just use matches field to give a short cut
 			ArrayList<PrefixItem> node_rules = node.GetPrefixItems();
 			ArrayList<PrefixItem> insert_items = new ArrayList<PrefixItem>();
 			ArrayList<PrefixItem> delete_items = new ArrayList<PrefixItem>();
-			int rule_bdd = 0;
-			int hit_bdd = 0;
+			CFLOBDD rule_bdd = BDDACLWrapper.bddFalse.clone();
+			CFLOBDD hit_bdd = BDDACLWrapper.bddFalse.clone();
 			if (!node_rules.isEmpty()) {
-				rule_bdd = bdd.getBDD().ref(node_rules.get(0).rule_bdd);
-				hit_bdd = bdd.getBDD().ref(node_rules.get(0).matches);
+				rule_bdd = node_rules.get(0).rule_bdd.clone();
+				hit_bdd = node_rules.get(0).matches.clone();
 				if (node_rules.size() == 1 && node_rules.get(0).priority == -1) {
 					// we hit the default rule
 					String outinterface = "default";
-					int delta = node_rules.get(0).matches;
-					node_rules.get(0).matches = BDDACLWrapper.BDDFalse;
-					bdd.getBDD().deref(delta);
+					CFLOBDD delta = node_rules.get(0).matches;
+					node_rules.get(0).matches = BDDACLWrapper.bddFalse.clone();
+					//TODO: here the logic (deref) is very strange. Check it.
+					delta.deref();
 					HashSet<String> ports = new HashSet<String>();
 					ports.add(outinterface);
-					HashSet<Integer> delta_set = new HashSet<Integer>();
-					delta_set.add(bdd.getBDD().ref(delta));
+					HashSet<CFLOBDD> delta_set = new HashSet<CFLOBDD>();
+					delta_set.add(delta.clone());
 					ChangeTuple ct = new ChangeTuple(ports, to_ports, delta_set);
 					if (!ct.from_ports.equals(ct.to_ports))
 						change.add(ct);
 
 				} else if (node_rules.size() != 1 && node_rules.get(0).priority == -1) {
-					rule_bdd = bdd.getBDD().ref(node_rules.get(1).rule_bdd);
-					hit_bdd = bdd.getBDD().ref(node_rules.get(1).matches);
+					rule_bdd = node_rules.get(1).rule_bdd.clone();
+					hit_bdd = node_rules.get(1).matches.clone();
 					if (from_ports.isEmpty()) {
 						String outinterface = node_rules.get(1).outinterface;
 						HashSet<String> ports = new HashSet<String>();
 						ports.add(outinterface);
-						HashSet<Integer> delta_set = new HashSet<Integer>();
-						delta_set.add(bdd.getBDD().ref(hit_bdd));
+						HashSet<CFLOBDD> delta_set = new HashSet<CFLOBDD>();
+						delta_set.add(hit_bdd.clone());
 						ChangeTuple ct = new ChangeTuple(ports, to_ports, delta_set);
 						if (!ct.from_ports.containsAll(ct.to_ports))
 							copyto.add(ct);
@@ -216,8 +215,8 @@ public class ForwardElement extends Element {
 						String outinterface = node_rules.get(0).outinterface;
 						HashSet<String> ports = new HashSet<String>();
 						ports.add(outinterface);
-						HashSet<Integer> delta_set = new HashSet<Integer>();
-						delta_set.add(bdd.getBDD().ref(hit_bdd));
+						HashSet<CFLOBDD> delta_set = new HashSet<CFLOBDD>();
+						delta_set.add(hit_bdd.clone());
 						ChangeTuple ct = new ChangeTuple(ports, to_ports, delta_set);
 						if (!ct.from_ports.containsAll(ct.to_ports))
 							copyto.add(ct);
@@ -231,9 +230,9 @@ public class ForwardElement extends Element {
 			 * }
 			 */
 			for (String port : to_ports) {
-				insert_items.add(new PrefixItem(priority, port, bdd.getBDD().ref(rule_bdd), bdd.getBDD().ref(hit_bdd)));
+				insert_items.add(new PrefixItem(priority, port, rule_bdd.clone(), hit_bdd.clone()));
 				if (!port_aps_raw.containsKey(port)) {
-					HashSet<Integer> aps_raw = new HashSet<Integer>();
+					HashSet<CFLOBDD> aps_raw = new HashSet<CFLOBDD>();
 					port_aps_raw.put(port, aps_raw);
 				}
 			}
@@ -243,20 +242,20 @@ public class ForwardElement extends Element {
 					System.exit(1);
 				}
 				delete_items.add(delete_rule);
-				bdd.getBDD().deref(rule_bdd);
-				bdd.getBDD().deref(hit_bdd);
+				rule_bdd.deref();
+				hit_bdd.deref();
 			}
 			node_rules.removeAll(delete_items);
 			node_rules.addAll(insert_items);
 
 			if (node.IsInValid()) {
 				ArrayList<PrefixItem> affected_rules = GetAffectedRules(node);
-				int residual = hit_bdd;
+				CFLOBDD residual = hit_bdd;
 				int last_priority = 65535;
-				int last_sum = BDDACLWrapper.BDDFalse;
+				CFLOBDD last_sum = BDDACLWrapper.bddFalse.clone();
 				boolean inserted = false;
 				Iterator<PrefixItem> it = affected_rules.iterator();
-				while (it.hasNext() && residual != BDDACLWrapper.BDDFalse) {
+				while (it.hasNext() && !residual.equals(BDDACLWrapper.bddFalse)) {
 					PrefixItem item = it.next();
 					if (item.priority > priority) {
 						continue;
@@ -268,33 +267,33 @@ public class ForwardElement extends Element {
 						}
 						if (last_priority != item.priority) {
 							residual = bdd.diffto(residual, last_sum);
-							last_sum = BDDACLWrapper.BDDFalse;
+							last_sum = BDDACLWrapper.bddFalse.clone();
 							last_priority = item.priority;
 						}
-						if (residual == BDDACLWrapper.BDDFalse) {
+						if (residual.equals(BDDACLWrapper.bddFalse)) {
 							break;
 						}
-						int delta = bdd.getBDD().ref(bdd.getBDD().and(residual, item.rule_bdd));
-						if (delta == BDDACLWrapper.BDDFalse) {
+						CFLOBDD delta = CFLOBDD.and(residual, item.rule_bdd);
+						if (delta.equals(BDDACLWrapper.bddFalse)) {
 							continue;
 						}
-						item.matches = bdd.getBDD().orTo(item.matches, delta);
-						last_sum = bdd.getBDD().orTo(last_sum, delta);
-						bdd.getBDD().deref(delta);
+						item.matches.orWith(delta);
+						last_sum.orWith(delta);
+						delta.deref();
 						HashSet<String> ports = new HashSet<String>();
 						ports.add(item.outinterface);
-						HashSet<Integer> delta_set = new HashSet<Integer>();
-						delta_set.add(bdd.getBDD().ref(delta));
+						HashSet<CFLOBDD> delta_set = new HashSet<CFLOBDD>();
+						delta_set.add(delta.clone());
 						ChangeTuple ct = new ChangeTuple(from_ports, ports, delta_set);
 						if (!ct.from_ports.equals(ct.to_ports))
 							change.add(ct);
 					}
 				}
-				if (last_sum != BDDACLWrapper.BDDFalse) {
+				if (!last_sum.equals(BDDACLWrapper.bddFalse)) {
 					residual = bdd.diffto(residual, last_sum);
-					last_sum = BDDACLWrapper.BDDFalse;
+					last_sum = BDDACLWrapper.bddFalse.clone();
 				}
-				if (residual != BDDACLWrapper.BDDFalse) {
+				if (!residual.equals(BDDACLWrapper.bddFalse)) {
 					System.err.println("not fully deleted");
 					System.exit(1);
 				}
@@ -304,15 +303,15 @@ public class ForwardElement extends Element {
 				// we hit the default rule
 				String outinterface = "default";
 				node_rules.get(0).matches = hit_bdd;
-				int delta = node_rules.get(0).matches;
+				CFLOBDD delta = node_rules.get(0).matches;
 				HashSet<String> ports = new HashSet<String>();
 				ports.add(outinterface);
-				HashSet<Integer> delta_set = new HashSet<Integer>();
-				delta_set.add(bdd.getBDD().ref(delta));
+				HashSet<CFLOBDD> delta_set = new HashSet<CFLOBDD>();
+				delta_set.add(delta.clone());
 				ChangeTuple ct = new ChangeTuple(from_ports, ports, delta_set);
 				if (!ct.from_ports.equals(ct.to_ports))
 					change.add(ct);
-				bdd.getBDD().ref(delta);
+				delta.clone();
 			} else {
 				if (from_ports.isEmpty()) {
 					// only insert
@@ -320,20 +319,20 @@ public class ForwardElement extends Element {
 				} else if (to_ports.isEmpty()) {
 					// only delete
 					HashSet<String> ports = new HashSet<String>();
-					HashSet<Integer> delta_set = new HashSet<Integer>();
-					delta_set.add(bdd.getBDD().ref(hit_bdd));
+					HashSet<CFLOBDD> delta_set = new HashSet<CFLOBDD>();
+					delta_set.add(hit_bdd.clone());
 					ChangeTuple ct = new ChangeTuple(from_ports, ports, delta_set);
 					remove.add(ct);
 				} else {
-					HashSet<Integer> delta_set = new HashSet<Integer>();
-					delta_set.add(bdd.getBDD().ref(hit_bdd));
+					HashSet<CFLOBDD> delta_set = new HashSet<CFLOBDD>();
+					delta_set.add(hit_bdd.clone());
 					ChangeTuple ct = new ChangeTuple(from_ports, to_ports, delta_set);
 					if (!ct.from_ports.equals(ct.to_ports))
 						change.add(ct);
 				}
 			}
-			bdd.getBDD().deref(rule_bdd);
-			bdd.getBDD().deref(hit_bdd);
+			rule_bdd.deref();
+			hit_bdd.deref();
 		}
 		if (!change_set.containsKey(name)) {
 			change_set.put(name, change);

@@ -40,7 +40,7 @@
  * THE SOFTWARE.
  */
 
-package application.wan.bdd.verifier.common;
+package application.wan.cflobdd.verifier.common;
 
 public class Subnet {
 

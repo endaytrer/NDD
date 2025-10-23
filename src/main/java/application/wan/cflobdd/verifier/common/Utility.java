@@ -40,7 +40,7 @@
  * THE SOFTWARE.
  */
 
-package application.wan.bdd.verifier.common;
+package application.wan.cflobdd.verifier.common;
 
 import java.io.FileInputStream;
 import java.io.IOException;

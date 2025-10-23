@@ -1,19 +1,17 @@
-package application.wan.bdd.verifier.apkeep.element;
+package application.wan.cflobdd.verifier.apkeep.element;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedList;
 
-import application.wan.bdd.exp.EvalDataplaneVerifier;
-import application.wan.bdd.verifier.apkeep.core.BDDRuleItem;
-import application.wan.bdd.verifier.apkeep.core.ChangeItem;
-import application.wan.bdd.verifier.common.ACLRule;
+import application.wan.cflobdd.verifier.apkeep.core.BDDRuleItem;
+import application.wan.cflobdd.verifier.apkeep.core.ChangeItem;
+import application.wan.cflobdd.verifier.common.ACLRule;
 
-import application.wan.bdd.verifier.common.BDDACLWrapper;
-import application.wan.ndd.exp.EvalDataplaneVerifierNDDAP;
-import jdd.bdd.BDD;
-import org.ants.jndd.diagram.NDD;
+import application.wan.cflobdd.verifier.common.BDDACLWrapper;
+
+import org.ants.cflobdd.CFLOBDD;
 
 public class ACLElement extends Element {
 
@@ -29,18 +27,18 @@ public class ACLElement extends Element {
 		ACLRule rule = new ACLRule();
 		rule.permitDeny = "deny";
 		rule.priority = -1;
-		BDDRuleItem<ACLRule> new_rule = new BDDRuleItem<ACLRule>(rule, BDDACLWrapper.BDDTrue, BDDACLWrapper.BDDTrue);
+		BDDRuleItem<ACLRule> new_rule = new BDDRuleItem<ACLRule>(rule, BDDACLWrapper.bddTrue.clone(), BDDACLWrapper.bddTrue.clone());
 		acl_rule.add(new_rule);
 
 		// initialize the AP set for port deny
 		String deny_port = "deny";
-		HashSet<Integer> alltrue = new HashSet<Integer>();
+		HashSet<CFLOBDD> alltrue = new HashSet<CFLOBDD>();
 		alltrue.addAll(apc.AP);
 		port_aps_raw.put(deny_port, alltrue);
 
 		// initialize the AP set for port permit
 		String permit_port = "permit";
-		HashSet<Integer> allfalse = new HashSet<Integer>();
+		HashSet<CFLOBDD> allfalse = new HashSet<CFLOBDD>();
 		port_aps_raw.put(permit_port, allfalse);
 	}
 
@@ -48,31 +46,30 @@ public class ACLElement extends Element {
 
 		ArrayList<ChangeItem> changeset = new ArrayList<ChangeItem>();
 
-		int rule_bdd = bdd.ConvertACLRule(rule);
-		BDD thebdd = bdd.getBDD();
+		CFLOBDD rule_bdd = bdd.ConvertACLRule(rule);
 		int priority = rule.getPriority();
-		int residual = bdd.getBDD().ref(rule_bdd);
-		int residual2 = BDDACLWrapper.BDDFalse;
+		CFLOBDD residual = rule_bdd.clone();
+		CFLOBDD residual2 = BDDACLWrapper.bddFalse.clone();
 		int cur_position = 0;
 		boolean inserted = false;
 
 		BDDRuleItem<ACLRule> default_item = acl_rule.getLast();
 
 		Iterator<BDDRuleItem<ACLRule>> it = acl_rule.iterator();
-		while (it.hasNext() && residual != BDDACLWrapper.BDDFalse) {
+		while (it.hasNext() && !residual.equals(BDDACLWrapper.bddFalse)) {
 			BDDRuleItem<ACLRule> item = it.next();
 			// TODO: fast check whether the rule is not affected by any rule
 			if (item.rule.getPriority() >= priority) {
-				if (residual != BDDACLWrapper.BDDFalse
-						&& thebdd.and(residual, item.rule_bdd) != BDDACLWrapper.BDDFalse) {
+				if (!residual.equals(BDDACLWrapper.bddFalse)
+						&& !CFLOBDD.and(residual, item.rule_bdd).equals(BDDACLWrapper.bddFalse)) {
 					residual = bdd.diffto(residual, item.rule_bdd);
 				}
 				cur_position++;
 			} else {
 				if (!inserted) {
 					// fast check whether the default rule is the only rule affected
-					int temp = bdd.diff(residual, default_item.matches);
-					if (temp == BDDACLWrapper.BDDFalse) {
+					CFLOBDD temp = bdd.diff(residual, default_item.matches);
+					if (temp.equals(BDDACLWrapper.bddFalse)) {
 						default_item.matches = bdd.diffto(default_item.matches, residual);
 						if (!default_item.rule.permitDeny.equals(rule.get_type())) {
 							ChangeItem change_item = new ChangeItem(default_item.rule.permitDeny, rule.get_type(),
@@ -82,17 +79,17 @@ public class ACLElement extends Element {
 						break;
 					}
 
-					bdd.getBDD().deref(temp);
-					residual2 = bdd.getBDD().ref(residual);
+					temp.deref();
+					residual2 = residual.clone();
 					inserted = true;
 				}
 
-				if (residual2 == BDDACLWrapper.BDDFalse) {
+				if (residual2.equals(BDDACLWrapper.bddFalse)) {
 					break;
 				}
 
-				int delta = bdd.getBDD().ref(bdd.getBDD().and(item.matches, residual2));
-				if (delta != BDDACLWrapper.BDDFalse) {
+				CFLOBDD delta = CFLOBDD.and(item.matches, residual2);
+				if (!delta.equals(BDDACLWrapper.bddFalse)) {
 					item.matches = bdd.diffto(item.matches, delta);
 					residual2 = bdd.diffto(residual2, delta);
 
@@ -115,12 +112,12 @@ public class ACLElement extends Element {
 		// and initialize the AP set of the port to empty
 		String iname = rule.get_type();
 		if (!port_aps_raw.containsKey(iname)) {
-			HashSet<Integer> aps_raw = new HashSet<Integer>();
+			HashSet<CFLOBDD> aps_raw = new HashSet<CFLOBDD>();
 			port_aps_raw.put(iname, aps_raw);
 		}
 
-		if (residual2 != BDDACLWrapper.BDDFalse) {
-			bdd.getBDD().deref(residual2);
+		if (!residual2.equals(BDDACLWrapper.bddFalse)) {
+			residual2.deref();
 		}
 
 		return changeset;
@@ -146,12 +143,12 @@ public class ACLElement extends Element {
 			return changeset;
 		}
 
-		int residual = bdd.getBDD().ref(delete_item.matches);
-		while (it.hasNext() && residual != BDDACLWrapper.BDDFalse) {
+		CFLOBDD residual = delete_item.matches.clone();
+		while (it.hasNext() && !residual.equals(BDDACLWrapper.bddFalse)) {
 			BDDRuleItem<ACLRule> item = it.next();
-			int delta = bdd.getBDD().ref(bdd.getBDD().and(residual, item.rule_bdd));
-			if (delta != BDDACLWrapper.BDDFalse) {
-				item.matches = bdd.getBDD().orTo(item.matches, delta);
+			CFLOBDD delta = CFLOBDD.and(residual, item.rule_bdd);
+			if (!delta.equals(BDDACLWrapper.bddFalse)) {
+				item.matches.orWith(delta);
 				residual = bdd.diffto(residual, delta);
 				String foward_port = item.rule.get_type();
 				if (!foward_port.equals(rule.get_type())) {
@@ -161,14 +158,14 @@ public class ACLElement extends Element {
 			}
 		}
 
-		bdd.getBDD().deref(delete_item.matches);
-		bdd.getBDD().deref(delete_item.rule_bdd);
+		delete_item.matches.deref();
+		delete_item.rule_bdd.deref();
 		acl_rule.remove(remove_position);
 
 		return changeset;
 	}
 
-	public HashSet<String> getAPPorts(int ap) {
+	public HashSet<String> getAPPorts(CFLOBDD ap) {
 		HashSet<String> ports = new HashSet<String>();
 		for (String port : port_aps_raw.keySet()) {
 			if (port_aps_raw.get(port).contains(ap)) {
@@ -179,7 +176,7 @@ public class ACLElement extends Element {
 	}
 
 	// new added
-	public String getAPPort(int ap) {
+	public String getAPPort(CFLOBDD ap) {
 		// TODO Auto-generated method stub
 		for (String port : port_aps_raw.keySet()) {
 			if (port_aps_raw.get(port).contains(ap)) {
